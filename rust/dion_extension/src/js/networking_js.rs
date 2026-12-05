@@ -125,7 +125,11 @@ mod network {
                         };
                         let body = if let Some(bytes) = body_bytes.take() {
                             Some(Bytes::from(bytes))
-                        } else if let Some(body) = options.as_ref().and_then(|o| o.get("body")) {
+                        } else if let Some(body) = options
+                            .as_ref()
+                            .and_then(|o| o.get("body"))
+                            .filter(|body| !body.is_null())
+                        {
                             Some(Bytes::from(
                                 body.as_str()
                                     .ok_or(JsError::from_native(
