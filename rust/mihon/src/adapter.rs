@@ -793,6 +793,15 @@ impl Adapter for MihonAdapter {
             let apk_name = format!("{}.apk", install_result.metadata.package_name);
             let dest = jars_dir.join(&apk_name);
             if dest != jar_path {
+                // The bridge caches class loaders by path, so an update copied
+                // over the same path would keep running the old code.
+                let dest_str = dest.to_string_lossy().into_owned();
+                if let Err(e) = self
+                    .blocking_bridge(move |bridge| bridge.unload_extension(&dest_str))
+                    .await
+                {
+                    log::warn!("Failed to unload the previous version: {e:?}");
+                }
                 // Remove any stale APK from a previous install. It is created
                 // read-only (0o444) below to satisfy Android 14+ W^X DEX
                 // loading, so `fs::copy` would otherwise fail with EACCES when
