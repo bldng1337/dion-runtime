@@ -11,6 +11,7 @@ use jni::sys::jint;
 use std::sync::Arc;
 
 const READ_CHUNK: jint = 64 * 1024;
+const MAX_EMPTY_READS: u32 = 100;
 
 /// Installs the process-wide handler in dion-extension.
 pub fn install() {
@@ -110,6 +111,9 @@ fn read_stream(env: &mut jni::JNIEnv, stream: &JObject, limit: usize) -> Result<
         .context("Failed to allocate read buffer")?;
     let mut chunk = vec![0i8; READ_CHUNK as usize];
     let mut bytes = Vec::new();
+    // read(byte[]) must block for at least one byte, but a broken provider
+    // returning 0 forever would otherwise spin this loop for good.
+    let mut empty_reads = 0;
     loop {
         let read: jint = env
             .call_method(stream, "read", "([B)I", &[JValue::Object(buf.as_ref())])
@@ -119,6 +123,14 @@ fn read_stream(env: &mut jni::JNIEnv, stream: &JObject, limit: usize) -> Result<
         if read < 0 {
             break;
         }
+        if read == 0 {
+            empty_reads += 1;
+            if empty_reads > MAX_EMPTY_READS {
+                bail!("Document stream stopped making progress");
+            }
+            continue;
+        }
+        empty_reads = 0;
         let read = read.min(READ_CHUNK) as usize;
         if bytes.len() + read > limit {
             bail!("Document is larger than the {limit} byte limit");
