@@ -228,14 +228,13 @@ object AndroidMihonBridge {
 
     const val METADATA_SOURCE_CLASS = "tachiyomi.extension.class"
     const val METADATA_NSFW = "tachiyomi.extension.nsfw"
-    const val METADATA_LIB_VERSION = "tachiyomi.extension.lib.version"
+    const val METADATA_EXTENSION_LIB = "tachiyomix.extensionLib"
 
     // Anime extensions (Aniyomi) use a parallel set of meta-data keys under
     // the `tachiyomi.animeextension` namespace. Must match desktop
     // ExtensionLoader so aniyomi APKs install on both platforms.
     const val METADATA_ANIME_SOURCE_CLASS = "tachiyomi.animeextension.class"
     const val METADATA_ANIME_NSFW = "tachiyomi.animeextension.nsfw"
-    const val METADATA_ANIME_LIB_VERSION = "tachiyomi.animeextension.lib.version"
 
     // Novel extensions (tsundoku) use a parallel set of meta-data keys under
     // the `tachiyomi.novelextension` namespace. Must match desktop
@@ -243,11 +242,15 @@ object AndroidMihonBridge {
     const val METADATA_NOVEL_SOURCE_CLASS = "tachiyomi.novelextension.class"
     const val METADATA_NOVEL_NSFW = "tachiyomi.novelextension.nsfw"
 
-    // Supported extension lib versions (must match desktop ExtensionLoader).
-    // 1.0 allows legacy extensions that predate the
-    // tachiyomi.extension.lib.version metadata.
-    const val LIB_VERSION_MIN = 1.0
-    const val LIB_VERSION_MAX = 1.5
+    // Must match `SUPPORTED_LIB_VERSIONS` in the Rust adapter and the desktop
+    // ExtensionLoader, mirroring mihon and tsundoku.
+    val SUPPORTED_LIB_VERSIONS = listOf(1.4, 1.6)
+
+    /** Same derivation as the desktop `ExtensionLoader.libVersionOf`. */
+    fun libVersionOf(extensionLib: String?, versionName: String?): Double? =
+        (extensionLib?.toDoubleOrNull()?.takeUnless { it == 0.0 }
+            ?: versionName?.substringBeforeLast('.')?.toDoubleOrNull())
+            ?.takeIf { it >= 1.0 && it < 2.0 }
 
     /**
      * Set the Android context. Must be called before [initialize].
@@ -485,19 +488,20 @@ object AndroidMihonBridge {
                 isNovel -> METADATA_NOVEL_NSFW
                 else -> METADATA_NSFW
             }
-            val libVersionKey = if (isAnime) METADATA_ANIME_LIB_VERSION else METADATA_LIB_VERSION
             val nsfw = metaData.getInt(nsfwKey, 0) == 1
-            // Novel extensions don't ship a lib version; default to 1.0
-            val libVersion = if (isNovel) "1.0" else (metaData.getString(libVersionKey) ?: "1.0")
 
-            // Validate lib version for compatibility (security parity with desktop)
-            val libVersionNum = libVersion.substringBeforeLast('.').toDoubleOrNull()
-            if (libVersionNum == null || libVersionNum < LIB_VERSION_MIN || libVersionNum > LIB_VERSION_MAX) {
+            // Validate lib version for compatibility (parity with desktop)
+            val libVersionNum = libVersionOf(
+                metaData.get(METADATA_EXTENSION_LIB)?.toString(),
+                packageInfo.versionName,
+            )
+            if (libVersionNum != null && libVersionNum !in SUPPORTED_LIB_VERSIONS) {
                 throw IllegalArgumentException(
-                    "Lib version is $libVersionNum, while only versions " +
-                            "$LIB_VERSION_MIN to $LIB_VERSION_MAX are allowed"
+                    "Lib version is $libVersionNum, while only version(s) " +
+                            "${SUPPORTED_LIB_VERSIONS.joinToString()} are supported"
                 )
             }
+            val libVersion = libVersionNum?.toString() ?: "1.0"
 
             val versionName = packageInfo.versionName ?: "1.0"
 
@@ -621,10 +625,11 @@ object AndroidMihonBridge {
                             isNovel -> METADATA_NOVEL_NSFW
                             else -> METADATA_NSFW
                         }
-                        val libVersionKey = if (isAnime) METADATA_ANIME_LIB_VERSION else METADATA_LIB_VERSION
                         val nsfw = metaData.getInt(nsfwKey, 0) == 1
-                        // Novel extensions don't ship a lib version; default to 1.0
-                        val libVersion = if (isNovel) "1.0" else (metaData.getString(libVersionKey) ?: "1.0")
+                        val libVersion = libVersionOf(
+                            metaData.get(METADATA_EXTENSION_LIB)?.toString(),
+                            pkgInfo.versionName,
+                        )?.toString() ?: "1.0"
                         val versionName = pkgInfo.versionName ?: "1.0"
 
                         @Suppress("DEPRECATION")

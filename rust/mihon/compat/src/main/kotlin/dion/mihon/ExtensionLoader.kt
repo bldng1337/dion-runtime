@@ -93,23 +93,17 @@ class ExtensionLoader(
             isNovel -> METADATA_NOVEL_NSFW
             else -> METADATA_NSFW
         }
-        val libVersionKey = when {
-            isAnime -> METADATA_ANIME_LIB_VERSION
-            // Novel extensions don't ship a lib version; default to 1.0 below.
-            isNovel -> null
-            else -> METADATA_LIB_VERSION
-        }
         val nsfw = metaDataMap[nsfwKey]?.let { it == "1" || it.equals("true", ignoreCase = true) } ?: false
-        val libVersion = libVersionKey?.let { metaDataMap[it] } ?: "1.0"
 
         // Validate lib version for compatibility before any file is replaced
-        val libVersionNum = libVersion.substringBeforeLast('.').toDoubleOrNull()
-        if (libVersionNum == null || libVersionNum < LIB_VERSION_MIN || libVersionNum > LIB_VERSION_MAX) {
+        val libVersionNum = libVersionOf(metaDataMap[METADATA_EXTENSION_LIB], manifest.versionName)
+        if (libVersionNum != null && libVersionNum !in SUPPORTED_LIB_VERSIONS) {
             throw IllegalArgumentException(
-                "Lib version is $libVersionNum, while only versions " +
-                        "$LIB_VERSION_MIN to $LIB_VERSION_MAX are allowed"
+                "Lib version is $libVersionNum, while only version(s) " +
+                        "${SUPPORTED_LIB_VERSIONS.joinToString()} are supported"
             )
         }
+        val libVersion = libVersionNum?.toString() ?: "1.0"
 
         // File paths - use packageName as base to avoid collisions when
         // multiple extensions are installed from temp APK files (e.g. temp.apk)
@@ -501,25 +495,34 @@ class ExtensionLoader(
     companion object {
         const val METADATA_SOURCE_CLASS = "tachiyomi.extension.class"
         const val METADATA_NSFW = "tachiyomi.extension.nsfw"
-        const val METADATA_LIB_VERSION = "tachiyomi.extension.lib.version"
+        const val METADATA_EXTENSION_LIB = "tachiyomix.extensionLib"
 
         // Anime extensions (Aniyomi) use a parallel set of meta-data keys under
         // the `tachiyomi.animeextension` namespace.
         const val METADATA_ANIME_SOURCE_CLASS = "tachiyomi.animeextension.class"
         const val METADATA_ANIME_NSFW = "tachiyomi.animeextension.nsfw"
-        const val METADATA_ANIME_LIB_VERSION = "tachiyomi.animeextension.lib.version"
 
         // Novel extensions (tsundoku) use a parallel set of meta-data keys under
         // the `tachiyomi.novelextension` namespace. They ship no lib version.
         const val METADATA_NOVEL_SOURCE_CLASS = "tachiyomi.novelextension.class"
         const val METADATA_NOVEL_NSFW = "tachiyomi.novelextension.nsfw"
 
-        // Supported extension lib versions (1.0 allows legacy
-        // extensions that predate the tachiyomi.extension.lib.version metadata)
         private val PACKAGE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*""")
 
-        const val LIB_VERSION_MIN = 1.0
-        const val LIB_VERSION_MAX = 1.5
+        // Must match `SUPPORTED_LIB_VERSIONS` in the Rust adapter and the
+        // Android bridge, mirroring mihon and tsundoku.
+        val SUPPORTED_LIB_VERSIONS = listOf(1.4, 1.6)
+
+        /**
+         * The extension lib version the way mihon derives it: the
+         * `tachiyomix.extensionLib` meta-data, else the `major.minor` prefix of
+         * the version name. Values outside 1.x (aniyomi numbers its anime
+         * extensions "14.10") mean the version is unknown, which is allowed.
+         */
+        fun libVersionOf(extensionLib: String?, versionName: String?): Double? =
+            (extensionLib?.toDoubleOrNull()?.takeUnless { it == 0.0 }
+                ?: versionName?.substringBeforeLast('.')?.toDoubleOrNull())
+                ?.takeIf { it >= 1.0 && it < 2.0 }
 
         // Density ranking for Android resource qualifiers (higher = preferred).
         // Used by [extractIcon] to pick the highest-resolution raster launcher

@@ -149,13 +149,24 @@ impl MihonExtensionMetadata {
                     | "tachiyomi.novelextension.nsfw" => {
                         nsfw = value == "1" || value == "true";
                     }
-                    "tachiyomi.extension.lib.version" | "tachiyomi.animeextension.lib.version" => {
-                        lib_version = value.parse().ok();
+                    "tachiyomix.extensionLib" => {
+                        lib_version = value.parse().ok().filter(|v: &f64| *v != 0.0);
                     }
                     _ => {}
                 }
             }
         }
+
+        // Mihon falls back to the version name's `major.minor` prefix. Anime
+        // extensions number themselves "14.10", so anything outside 1.x is
+        // treated as unknown rather than incompatible.
+        let lib_version = lib_version
+            .or_else(|| {
+                version_name
+                    .rsplit_once('.')
+                    .and_then(|(major_minor, _)| major_minor.parse().ok())
+            })
+            .filter(|v| (1.0..2.0).contains(v));
 
         if entry_class.is_empty() {
             bail!(

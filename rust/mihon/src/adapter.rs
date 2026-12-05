@@ -734,6 +734,9 @@ impl Adapter for MihonAdapter {
             tokio::task::spawn_blocking(move || {
                 let meta = crate::apk::MihonExtensionMetadata::from_apk(&temp_apk)?;
                 validate_package_name(&meta.package)?;
+                if !meta.is_compatible() {
+                    bail!("Unsupported extension lib version {:?}", meta.lib_version);
+                }
                 Ok::<_, anyhow::Error>(meta.package)
             })
             .await
