@@ -338,7 +338,7 @@ impl Queue {
                         continue;
                     }
                     if let Err(e) = job.call(context) {
-                        eprintln!("Uncaught {e}");
+                        log::error!("Uncaught {e}");
                     }
                 }
                 Timer::Interval(job) => {
@@ -346,7 +346,7 @@ impl Queue {
                         continue;
                     }
                     if let Err(e) = job.call(context) {
-                        eprintln!("Uncaught {e}");
+                        log::error!("Uncaught {e}");
                     }
                     if !job.cancelled() {
                         // At least 1ms, so a zero interval cannot re-run within the same drain.
@@ -366,13 +366,13 @@ impl Queue {
         let jobs = std::mem::take(&mut *self.promise_jobs.borrow_mut());
         for job in jobs {
             if let Err(e) = job.call(context) {
-                eprintln!("Uncaught {e}");
+                log::error!("Uncaught {e}");
             }
         }
         let jobs = std::mem::take(&mut *self.generic_jobs.borrow_mut());
         for job in jobs {
             if let Err(e) = job.call(context) {
-                eprintln!("Uncaught {e}");
+                log::error!("Uncaught {e}");
             }
         }
     }
@@ -452,7 +452,7 @@ impl JobExecutor for Queue {
                     future::poll_once(group.next()).await.flatten()
                 };
             if let Some(Err(err)) = finished {
-                eprintln!("Uncaught {err}");
+                log::error!("Uncaught {err}");
             };
 
             // Only one macrotask can be executed before the next drain of the microtask queue.
