@@ -74,6 +74,9 @@ type GitHubAsset = {
 const DEFAULT_SOURCE = ".index";
 const DEFAULT_TAG = "extensions";
 const PARTIAL_SUFFIX = ".partial";
+const BACKUP_SUFFIX = ".old";
+const ASSET_REQUEST_ATTEMPTS = 3;
+const ASSET_RETRY_DELAY_MS = 1000;
 const DEFAULT_NOTES = "Automated extension release";
 const DEFAULT_API_URL = "https://api.github.com";
 const DEFAULT_CONCURRENCY = 5;
@@ -177,6 +180,30 @@ async function runWithConcurrency<T>(
 
 	if (firstError !== undefined) {
 		throw firstError;
+	}
+}
+
+/**
+ * Retries a request that failed on the network or with a server-side status;
+ * one transient failure mid-publish would otherwise leave the release half
+ * swapped.
+ */
+async function fetchWithRetries(
+	fetchImpl: typeof globalThis.fetch,
+	url: string,
+	init: RequestInit,
+): Promise<Response> {
+	for (let attempt = 1; ; attempt++) {
+		const last = attempt >= ASSET_REQUEST_ATTEMPTS;
+		try {
+			const res = await fetchImpl(url, init);
+			if (last || (res.status < 500 && res.status !== 429)) return res;
+		} catch (e) {
+			if (last) throw e;
+		}
+		await new Promise((done) =>
+			setTimeout(done, ASSET_RETRY_DELAY_MS * attempt),
+		);
 	}
 }
 
@@ -491,7 +518,8 @@ export async function publishRelease(
 	}
 
 	async function deleteAsset(assetId: number, name: string): Promise<void> {
-		const res = await fetchImpl(
+		const res = await fetchWithRetries(
+			fetchImpl,
 			`${apiUrl}/repos/${repoRef.slug}/releases/assets/${assetId}`,
 			{
 				method: "DELETE",
@@ -559,7 +587,8 @@ export async function publishRelease(
 	const uploadBaseUrl = release.upload_url.replace(/\{[^}]*\}$/, "");
 
 	async function renameAsset(assetId: number, name: string): Promise<void> {
-		const res = await fetchImpl(
+		const res = await fetchWithRetries(
+			fetchImpl,
 			`${apiUrl}/repos/${repoRef.slug}/releases/assets/${assetId}`,
 			{
 				method: "PATCH",
@@ -577,10 +606,13 @@ export async function publishRelease(
 
 	async function uploadAsset(asset: AssetFile): Promise<void> {
 		const tempName = `${asset.name}${PARTIAL_SUFFIX}`;
-		const staleTempId = existingAssets.get(tempName);
-		if (staleTempId !== undefined) {
-			await deleteAsset(staleTempId, tempName);
-			existingAssets.delete(tempName);
+		const backupName = `${asset.name}${BACKUP_SUFFIX}`;
+		for (const leftover of [tempName, backupName]) {
+			const leftoverId = existingAssets.get(leftover);
+			if (leftoverId !== undefined) {
+				await deleteAsset(leftoverId, leftover);
+				existingAssets.delete(leftover);
+			}
 		}
 		const bytes = await readFile(asset.path);
 		const url = `${uploadBaseUrl}?name=${encodeURIComponent(tempName)}`;
@@ -600,10 +632,24 @@ export async function publishRelease(
 		}
 		const uploaded = (await res.json()) as GitHubAsset;
 		const existingId = existingAssets.get(asset.name);
-		if (existingId !== undefined) {
-			await deleteAsset(existingId, asset.name);
+		if (existingId === undefined) {
+			await renameAsset(uploaded.id, asset.name);
+		} else {
+			// Moved aside instead of deleted up front, so a failed rename of
+			// the upload can put the live asset back.
+			await renameAsset(existingId, backupName);
+			try {
+				await renameAsset(uploaded.id, asset.name);
+			} catch (e) {
+				await renameAsset(existingId, asset.name).catch((restoreError) =>
+					log(
+						`Could not restore ${asset.name} from ${backupName}: ${restoreError}`,
+					),
+				);
+				throw e;
+			}
+			await deleteAsset(existingId, backupName);
 		}
-		await renameAsset(uploaded.id, asset.name);
 		log(`Uploaded ${asset.name}`);
 	}
 

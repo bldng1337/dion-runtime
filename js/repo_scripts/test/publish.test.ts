@@ -416,6 +416,7 @@ test("parseArgs parses options and rejects invalid arguments", () => {
 test("publishRelease replaces a stale partial upload", async () => {
 	const dir = await makeIndexFixture({ "foo.dion.js": "//{}foo" });
 	const deletedIds: number[] = [];
+	const renames: string[] = [];
 	const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = String(input);
 		const method = init?.method ?? "GET";
@@ -445,7 +446,9 @@ test("publishRelease replaces a stale partial upload", async () => {
 		if (method === "POST" && url.includes("uploads.github.com")) {
 			return new Response(JSON.stringify({ id: 9 }), { status: 201 });
 		}
-		if (method === "PATCH" && url.endsWith("/releases/assets/9")) {
+		if (method === "PATCH" && url.includes("/releases/assets/")) {
+			const { name } = JSON.parse(String(init?.body)) as { name: string };
+			renames.push(`${url.split("/").pop()}:${name}`);
 			return new Response(JSON.stringify({}), { status: 200 });
 		}
 		throw new Error(`Unexpected request: ${method} ${url}`);
@@ -458,9 +461,70 @@ test("publishRelease replaces a stale partial upload", async () => {
 		log: () => undefined,
 	});
 
-	// The leftover partial goes first, then the live asset it replaces.
+	// The leftover partial goes first; the live asset is moved aside and only
+	// deleted once the upload has its name.
 	expect(deletedIds.slice(0, 2)).toEqual([8, 7]);
+	expect(renames.slice(0, 2)).toEqual(["7:foo.dion.js.old", "9:foo.dion.js"]);
 	expect(result.uploaded).toContain("foo.dion.js");
+});
+
+test("publishRelease puts the live asset back when the upload cannot take its name", async () => {
+	const dir = await makeIndexFixture({ "foo.dion.js": "//{}foo" });
+	const deletedIds: number[] = [];
+	const renames: string[] = [];
+	const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = String(input);
+		const method = init?.method ?? "GET";
+		if (method === "GET" && url.endsWith("/releases/tags/extensions")) {
+			return new Response(
+				JSON.stringify({
+					id: 5,
+					upload_url:
+						"https://uploads.github.com/repos/example/extensions/releases/5/assets{?name,label}",
+				}),
+				{ status: 200 },
+			);
+		}
+		if (method === "GET" && url.includes("/releases/5/assets")) {
+			return new Response(JSON.stringify([{ id: 7, name: "foo.dion.js" }]), {
+				status: 200,
+			});
+		}
+		if (method === "DELETE") {
+			deletedIds.push(Number(url.split("/").pop()));
+			return new Response(null, { status: 204 });
+		}
+		if (method === "POST" && url.includes("uploads.github.com")) {
+			return new Response(JSON.stringify({ id: 9 }), { status: 201 });
+		}
+		if (method === "PATCH" && url.includes("/releases/assets/")) {
+			const id = url.split("/").pop();
+			const { name } = JSON.parse(String(init?.body)) as { name: string };
+			renames.push(`${id}:${name}`);
+			if (id === "9") {
+				return new Response(JSON.stringify({ message: "Validation Failed" }), {
+					status: 422,
+				});
+			}
+			return new Response(JSON.stringify({}), { status: 200 });
+		}
+		throw new Error(`Unexpected request: ${method} ${url}`);
+	}) as typeof globalThis.fetch;
+
+	await expect(
+		publishRelease({
+			cwd: dir,
+			token: "test-token",
+			fetch: mockFetch,
+			log: () => undefined,
+		}),
+	).rejects.toThrow("Failed to rename asset 9");
+	expect(renames).toEqual([
+		"7:foo.dion.js.old",
+		"9:foo.dion.js",
+		"7:foo.dion.js",
+	]);
+	expect(deletedIds).not.toContain(7);
 });
 
 test("publishRelease refuses a changed bundle without a version bump", async () => {
