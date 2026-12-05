@@ -9,6 +9,8 @@ use serde::Serialize;
 const MAX_ENTRY_BYTES: u64 = 256 * 1024 * 1024;
 /// Largest buffer preallocated from an entry's declared size.
 const MAX_ENTRY_PREALLOC: usize = 16 * 1024 * 1024;
+/// Largest total decompressed size of an EPUB, checked before it is parsed.
+const MAX_EPUB_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// Which container family a byte blob was detected as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -244,6 +246,11 @@ impl RarArchive {
                 bail!("no archive entry named `{path}`");
             };
             if !open.entry().is_directory() && rar_entry_name(&open.entry().filename) == path {
+                // RAR unpacks exactly the declared size, so checking the header
+                // bounds the extraction.
+                if open.entry().unpacked_size > MAX_ENTRY_BYTES {
+                    bail!("archive entry `{path}` exceeds {MAX_ENTRY_BYTES} bytes");
+                }
                 let (bytes, _) = open
                     .read()
                     .map_err(|e| anyhow::anyhow!("failed to extract RAR entry `{path}`: {e}"))?;
@@ -321,10 +328,31 @@ fn hint_is(hint: Option<&str>, extensions: &[&str]) -> bool {
 
 fn zip_mimetype(data: &[u8]) -> Option<String> {
     let mut archive = zip::ZipArchive::new(Cursor::new(data)).ok()?;
-    let mut entry = archive.by_name("mimetype").ok()?;
+    let entry = archive.by_name("mimetype").ok()?;
     let mut buf = String::new();
-    entry.read_to_string(&mut buf).ok()?;
+    entry.take(1024).read_to_string(&mut buf).ok()?;
     Some(buf.trim().to_string())
+}
+
+/// rbook reads EPUB entries without a size limit, and the declared sizes in a
+/// ZIP are not enforced while inflating, so every entry is inflated once with
+/// a cap before the EPUB is handed to rbook.
+fn read_epub(data: Vec<u8>) -> Result<rbook::Epub> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(&data[..]))?;
+    let mut total: u64 = 0;
+    for index in 0..archive.len() {
+        let entry = archive.by_index(index)?;
+        let name = entry.name().to_string();
+        let size = std::io::copy(&mut entry.take(MAX_ENTRY_BYTES + 1), &mut std::io::sink())?;
+        if size > MAX_ENTRY_BYTES {
+            bail!("archive entry `{name}` exceeds {MAX_ENTRY_BYTES} bytes");
+        }
+        total += size;
+        if total > MAX_EPUB_BYTES {
+            bail!("EPUB exceeds {MAX_EPUB_BYTES} bytes uncompressed");
+        }
+    }
+    rbook::Epub::read(Cursor::new(data)).map_err(|e| anyhow::anyhow!("failed to parse EPUB: {e}"))
 }
 
 /// One-shot parse: extracts metadata and (for audio containers) cover art,
@@ -338,11 +366,7 @@ pub(crate) fn inspect(data: Vec<u8>, hint: Option<&str>) -> Result<InspectOutput
         )
     })?;
     match kind {
-        FormatKind::Epub => {
-            let epub = rbook::Epub::read(Cursor::new(data))
-                .map_err(|e| anyhow::anyhow!("failed to parse EPUB: {e}"))?;
-            epub_metadata(&epub)
-        }
+        FormatKind::Epub => epub_metadata(&read_epub(data)?),
         FormatKind::Zip => {
             let entries = zip_entries(&mut zip::ZipArchive::new(Cursor::new(data))?);
             Ok(InspectOutput {
@@ -616,11 +640,7 @@ impl MetadataArchive {
     pub(crate) fn open(data: Vec<u8>, hint: Option<&str>) -> Result<Self> {
         let kind = detect(&data, hint).with_context(|| "not a recognized archive container")?;
         match kind {
-            FormatKind::Epub => {
-                let epub = rbook::Epub::read(Cursor::new(data))
-                    .map_err(|e| anyhow::anyhow!("failed to parse EPUB: {e}"))?;
-                Ok(MetadataArchive::Epub(Box::new(epub)))
-            }
+            FormatKind::Epub => Ok(MetadataArchive::Epub(Box::new(read_epub(data)?))),
             FormatKind::Zip => Ok(MetadataArchive::Zip(zip::ZipArchive::new(Cursor::new(
                 data,
             ))?)),
