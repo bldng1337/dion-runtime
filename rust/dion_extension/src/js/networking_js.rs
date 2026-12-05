@@ -385,10 +385,12 @@ fn decode_text(header: &HeaderMap, content: &[u8]) -> String {
         .get(http::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(|content_type| {
-            content_type
-                .split(';')
-                .map(str::trim)
-                .find_map(|param| param.strip_prefix("charset="))
+            content_type.split(';').find_map(|param| {
+                let (name, value) = param.split_once('=')?;
+                name.trim()
+                    .eq_ignore_ascii_case("charset")
+                    .then(|| value.trim().trim_matches(['"', '\'']))
+            })
         })
         .and_then(|charset| encoding_rs::Encoding::for_label(charset.as_bytes()));
     let encoding = charset.unwrap_or(encoding_rs::UTF_8);
@@ -492,5 +494,24 @@ impl Response {
     #[boa(getter)]
     fn url(#[boa(error = "`this` was not an Response")] &self) -> String {
         self.url.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn decoded(content_type: &str, content: &[u8]) -> String {
+        let mut header = HeaderMap::new();
+        header.insert(http::header::CONTENT_TYPE, content_type.parse().unwrap());
+        decode_text(&header, content)
+    }
+
+    #[test]
+    fn charset_is_read_case_insensitively_and_unquoted() {
+        let latin1 = [0x63, 0x61, 0x66, 0xe9];
+        assert_eq!(decoded("text/html; Charset=ISO-8859-1", &latin1), "café");
+        assert_eq!(decoded("text/html;charset=\"iso-8859-1\"", &latin1), "café");
+        assert_eq!(decoded("text/html", "café".as_bytes()), "café");
     }
 }
