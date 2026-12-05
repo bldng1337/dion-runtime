@@ -428,12 +428,21 @@ impl Extension for DionExtension {
         self.merge_manifest(&ext).await?;
         let enabled = self.is_enabled();
         self.set_enabled(false).await?;
-        {
+        let old_data = {
             let mut store = self.data.store.write().await;
-            store.data = ext.clone().into_extension_data();
+            std::mem::replace(&mut store.data, ext.clone().into_extension_data())
+        };
+        let old_code = std::mem::replace(&mut self.code, code);
+        if let Err(err) = self.set_enabled(enabled).await {
+            // New code that fails to evaluate would otherwise leave the
+            // extension disabled; fall back to the version that was running.
+            self.code = old_code;
+            self.data.store.write().await.data = old_data;
+            if let Err(restore_err) = self.set_enabled(enabled).await {
+                log::warn!("Failed to restore the previous extension code: {restore_err:#}");
+            }
+            return Err(err);
         }
-        self.code = code;
-        self.set_enabled(enabled).await?;
         Ok(())
     }
 

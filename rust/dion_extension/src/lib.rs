@@ -253,6 +253,22 @@ mod tests {
         }
 
         #[tokio::test]
+        async fn reload_with_broken_code_keeps_the_running_version() {
+            let (adapter, dir) = adapter("reload-broken").await;
+            let source = dir.join("source.js");
+            write_extension(&source, &manifest("broken"));
+            let mut extension = adapter.install(&file_url(&source)).await.unwrap();
+            extension.set_enabled(true).await.unwrap();
+            let installed = dir.join("broken.dion.js");
+
+            let manifest = serde_json::to_string(&manifest("broken")).unwrap();
+            std::fs::write(&installed, format!("//{manifest}\nthis is not javascript(")).unwrap();
+            assert!(extension.reload().await.is_err());
+            assert!(extension.is_enabled());
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
+        #[tokio::test]
         async fn remote_extension_is_found_in_the_repo_index() {
             let (adapter, dir) = adapter("remote").await;
             let server = MockServer::start_async().await;
