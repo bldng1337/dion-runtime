@@ -353,6 +353,28 @@ export class ShimResponse {
 	}
 }
 
+/** The global `Response`: built from a body and init the way plugins call
+ * `new Response(...)`, where fetch builds a `ShimResponse` from host data. */
+export class WebResponse extends ShimResponse {
+	constructor(
+		body?: unknown,
+		init: { status?: number; headers?: HeadersLike } = {},
+	) {
+		const bytes = new ShimBlob(body == null ? [] : [body]).rawBytes();
+		const headers = new ShimHeaders(init.headers);
+		super(
+			{
+				status: init.status ?? 200,
+				body: new TextDecoder().decode(bytes),
+				bytes,
+				headers: headers.toRecord(),
+				headerList: [...headers.entries()],
+			},
+			"",
+		);
+	}
+}
+
 function isConstructible(value: unknown): boolean {
 	if (typeof value !== "function") return false;
 	try {
@@ -373,7 +395,7 @@ export function installGlobals(): void {
 	// The runtime registers a native Response that fetch returns but that
 	// cannot be constructed, so `??=` never installed the shim; plugins
 	// building responses (`new Response(...)`) need a constructible one.
-	if (!isConstructible(scope.Response)) scope.Response = ShimResponse;
+	if (!isConstructible(scope.Response)) scope.Response = WebResponse;
 	scope.window ??= globalThis;
 	scope.self ??= globalThis;
 }

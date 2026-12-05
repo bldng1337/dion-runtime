@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ShimBlob, ShimFormData, ShimHeaders } from "./web.ts";
+import { ShimBlob, ShimFormData, ShimHeaders, WebResponse } from "./web.ts";
 
 describe("ShimHeaders", () => {
 	test("is case-insensitive and joins repeated values", () => {
@@ -49,5 +49,19 @@ describe("ShimFormData", () => {
 		expect(text).toContain(
 			'filename="f.bin"\r\nContent-Type: x/y\r\n\r\n\u0001\u0002\u0003\r\n',
 		);
+	});
+});
+
+describe("WebResponse", () => {
+	test("builds a response the way plugins construct one", async () => {
+		const response = new WebResponse('{"a":1}', {
+			status: 201,
+			headers: { "Content-Type": "application/json" },
+		});
+		expect(response.status).toBe(201);
+		expect(response.ok).toBe(true);
+		expect(response.headers.get("content-type")).toBe("application/json");
+		expect(await response.json()).toEqual({ a: 1 });
+		expect(await new WebResponse().text()).toBe("");
 	});
 });
