@@ -166,14 +166,15 @@ pub(crate) async fn await_promise_cancellable(
         return await_promise(promise, context).await;
     };
     let queue: Option<Rc<Queue>> = context.downcast_job_executor();
+    let mark = queue.as_ref().map(|queue| queue.timer_mark());
     match token
         .run_until_cancelled(await_promise(promise, context))
         .await
     {
         Some(result) => result,
         None => {
-            if let Some(queue) = queue {
-                queue.clear();
+            if let (Some(queue), Some(mark)) = (queue, mark) {
+                queue.clear_since(mark);
             }
             Err(JsError::from_native(
                 JsNativeError::error().with_message("Task was cancelled"),
@@ -298,16 +299,30 @@ impl Queue {
             || !self.generic_jobs.borrow().is_empty()
     }
 
-    fn clear(&self) {
+    fn timer_mark(&self) -> u64 {
+        self.timer_seq.get()
+    }
+
+    /// Drops the queued jobs and the timers created at or after `mark`, so a
+    /// cancelled task does not take timers set up by earlier tasks with it.
+    fn clear_since(&self, mark: u64) {
         self.async_jobs.borrow_mut().clear();
         self.promise_jobs.borrow_mut().clear();
         self.generic_jobs.borrow_mut().clear();
-        self.timeout_jobs.borrow_mut().clear();
+        self.timeout_jobs
+            .borrow_mut()
+            .retain(|(_, seq), _| *seq < mark);
     }
 
     fn schedule(&self, deadline: JsInstant, timer: Timer) {
         let seq = self.timer_seq.get();
         self.timer_seq.set(seq.wrapping_add(1));
+        self.reschedule(deadline, seq, timer);
+    }
+
+    /// Keeps a repeating timer's sequence number so it stays tied to the
+    /// point it was created.
+    fn reschedule(&self, deadline: JsInstant, seq: u64, timer: Timer) {
         self.timeout_jobs
             .borrow_mut()
             .insert((deadline, seq), timer);
@@ -331,7 +346,7 @@ impl Queue {
         let jobs_to_run = std::mem::replace(timeouts_borrow.deref_mut(), jobs_to_keep);
         drop(timeouts_borrow);
 
-        for timer in jobs_to_run.into_values() {
+        for ((_, seq), timer) in jobs_to_run {
             match timer {
                 Timer::Once(job) => {
                     if job.cancelled() {
@@ -352,7 +367,7 @@ impl Queue {
                         // At least 1ms, so a zero interval cannot re-run within the same drain.
                         let interval = job.interval().as_millis().max(1);
                         let next = context.clock().now() + JsDuration::from_millis(interval);
-                        self.schedule(next, Timer::Interval(job));
+                        self.reschedule(next, seq, Timer::Interval(job));
                     }
                 }
             }
@@ -570,6 +585,46 @@ mod tests {
         assert!(err.to_string().contains("cancelled"), "{err}");
         let queue: Rc<Queue> = context.downcast_job_executor().unwrap();
         assert!(!queue.has_runnable_jobs());
+    }
+
+    #[tokio::test]
+    async fn cancelling_keeps_timers_set_before_the_task() {
+        let mut context = test_context();
+        let idle = || {
+            TimeoutJob::from_duration(
+                |_: &mut Context| Ok(JsValue::undefined()),
+                Duration::from_secs(60),
+            )
+        };
+        context.enqueue_job(idle().into());
+        let queue: Rc<Queue> = context.downcast_job_executor().unwrap();
+        let before = queue.timer_mark();
+        // Fires once the task runs and sets a timer of its own.
+        context.enqueue_job(
+            TimeoutJob::from_duration(
+                move |context: &mut Context| {
+                    context.enqueue_job(idle().into());
+                    Ok(JsValue::undefined())
+                },
+                Duration::from_millis(1),
+            )
+            .into(),
+        );
+        let (promise, _resolvers) = JsPromise::new_pending(&mut context);
+        let token = CancellationToken::new();
+        let canceller = token.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            canceller.cancel();
+        });
+
+        await_promise_cancellable(promise, &mut context, Some(&token))
+            .await
+            .unwrap_err();
+
+        let timers = queue.timeout_jobs.borrow();
+        assert_eq!(timers.len(), 1);
+        assert!(timers.keys().all(|(_, seq)| *seq < before));
     }
 
     #[tokio::test]
