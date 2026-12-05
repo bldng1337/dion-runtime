@@ -111,6 +111,8 @@ export function parseNumberwithSuffix(
 export function toStatus(s: string | undefined): ReleaseStatus {
 	if (s === undefined || s === null || s === "") return "Unknown";
 	const lower = s.toLowerCase();
+	// "Not yet aired" would otherwise match "aired" below.
+	if (lower.includes("not yet")) return "Releasing";
 	if (lower.includes("ongoing")) return "Releasing";
 	if (lower.includes("releasing")) return "Releasing";
 	if (lower.includes("complete")) return "Complete";
