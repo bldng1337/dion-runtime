@@ -289,9 +289,11 @@ impl MangaDto {
         chapters: Vec<ChapterDto>,
         media_type: MediaType,
     ) -> EntryDetailed {
+        // SManga/SAnime constants, grouped like the LNReader adapter does.
+        // LICENSED says the source pulled the series, not how far it is.
         let status = match self.status {
-            1 => ReleaseStatus::Releasing,
-            2 => ReleaseStatus::Complete,
+            1 | 6 => ReleaseStatus::Releasing,
+            2 | 4 | 5 => ReleaseStatus::Complete,
             _ => ReleaseStatus::Unknown,
         };
 
