@@ -83,12 +83,37 @@ impl OutboundRequest {
                 self.headers.remove(name);
             }
             self.headers.remove("cookie2");
+            // Custom headers such as X-Api-Key carry credentials too; other custom headers keep following so CDN redirects still work.
+            let secret_like: Vec<_> = self
+                .headers
+                .keys()
+                .filter(|name| is_credential_header(name.as_str()))
+                .cloned()
+                .collect();
+            for name in secret_like {
+                self.headers.remove(name);
+            }
         }
         if let Some(referer) = referer_for(&self.url, &target) {
             self.headers.insert(header::REFERER, referer);
         }
         self.url = target;
     }
+}
+
+fn is_credential_header(name: &str) -> bool {
+    [
+        "auth",
+        "token",
+        "key",
+        "secret",
+        "session",
+        "cookie",
+        "password",
+        "signature",
+    ]
+    .iter()
+    .any(|part| name.contains(part))
 }
 
 fn referer_for(previous: &Url, next: &Url) -> Option<HeaderValue> {
@@ -386,6 +411,23 @@ mod tests {
         other.headers.insert(header::AUTHORIZATION, credentials);
         other.follow_redirect(StatusCode::FOUND, "https://b.example/end".parse().unwrap());
         assert!(!other.headers.contains_key(header::AUTHORIZATION));
+    }
+
+    #[test]
+    fn custom_credential_headers_do_not_follow_cross_origin_redirects() {
+        let mut req = request(Method::GET, "https://a.example/start");
+        req.headers
+            .insert("x-api-key", HeaderValue::from_static("secret"));
+        req.headers.insert(
+            "x-requested-with",
+            HeaderValue::from_static("XMLHttpRequest"),
+        );
+        req.follow_redirect(
+            StatusCode::FOUND,
+            "https://cdn.example/end".parse().unwrap(),
+        );
+        assert!(!req.headers.contains_key("x-api-key"));
+        assert!(req.headers.contains_key("x-requested-with"));
     }
 
     #[tokio::test]
