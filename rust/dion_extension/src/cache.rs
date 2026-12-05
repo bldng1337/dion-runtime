@@ -102,6 +102,7 @@ impl CacheManager {
             index: Mutex::new(None),
             clock: std::sync::atomic::AtomicU64::new(0),
             index_write: tokio::sync::Mutex::new(()),
+            mutation: tokio::sync::Mutex::new(()),
         });
         handles.insert(name.to_string(), inner.clone());
         Ok(inner)
@@ -144,6 +145,9 @@ pub struct CacheInner {
     /// Monotonic recency ticks (see `CacheEntryMeta::last_access`).
     clock: std::sync::atomic::AtomicU64,
     index_write: tokio::sync::Mutex<()>,
+    /// Held across a whole set, delete or clear: their entry file and index
+    /// writes span awaits, and extension jobs run concurrently.
+    mutation: tokio::sync::Mutex<()>,
 }
 
 impl CacheInner {
@@ -152,6 +156,7 @@ impl CacheInner {
             bail!("cache ttl must be greater than zero");
         }
         validate_key(key)?;
+        let _mutation = self.mutation.lock().await;
         self.ensure_loaded().await?;
 
         let payload = match &value {
@@ -240,6 +245,7 @@ impl CacheInner {
 
     pub async fn delete(&self, key: &str) -> Result<()> {
         validate_key(key)?;
+        let _mutation = self.mutation.lock().await;
         self.ensure_loaded().await?;
         let removed = self.with_index(|index| index.remove(key))?;
         if let Some(meta) = removed {
@@ -263,18 +269,14 @@ impl CacheInner {
     }
 
     pub async fn clear(&self) -> Result<()> {
+        let _mutation = self.mutation.lock().await;
         tokio::fs::remove_dir_all(&self.dir).await.ok();
         *self
             .index
             .lock()
-            .map_err(|_| anyhow!("Cache index lock is poisoned"))? = None;
+            .map_err(|_| anyhow!("Cache index lock is poisoned"))? = Some(HashMap::new());
         self.ensure_dirs().await?;
-        self.write_index(&IndexSnapshot {
-            version: INDEX_VERSION,
-            entries: HashMap::new(),
-        })
-        .await?;
-        self.with_index(|index| *index = HashMap::new())?;
+        self.write_index(&IndexSnapshot::default()).await?;
         Ok(())
     }
 
@@ -330,8 +332,7 @@ impl CacheInner {
     }
 
     /// Runs `f` on the loaded index. A `None` index (reached only when an
-    /// operation skipped `ensure_loaded`, e.g. after `clear`) is treated as
-    /// empty; single-threaded VM access means no interleaving in between.
+    /// operation skipped `ensure_loaded`) is treated as empty.
     fn with_index<R>(
         &self,
         f: impl FnOnce(&mut HashMap<String, CacheEntryMeta>) -> R,
@@ -750,6 +751,26 @@ mod tests {
         assert!(cache.get("a", true).await.unwrap().is_none());
         cache.set("c", json("3"), None).await.unwrap();
         assert!(cache.get("c", true).await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn clear_racing_a_set_leaves_index_and_files_in_step() {
+        let tmp = temp_dir();
+        let manager = CacheManager::new(tmp.0.clone());
+        let cache = manager.open("race", CachePolicy::default()).unwrap();
+        for round in 0..20 {
+            let key = format!("k{round}");
+            let (set, clear) = tokio::join!(cache.set(&key, json("1"), None), cache.clear());
+            set.unwrap();
+            clear.unwrap();
+
+            let on_disk: IndexSnapshot =
+                serde_json::from_slice(&std::fs::read(cache.dir.join(INDEX_FILE)).unwrap())
+                    .unwrap();
+            let files = std::fs::read_dir(cache.entries_dir()).unwrap().count();
+            assert_eq!(on_disk.entries.len(), files, "round {round}");
+            assert_eq!(cache.size().await.unwrap(), files, "round {round}");
+        }
     }
 
     #[tokio::test]
