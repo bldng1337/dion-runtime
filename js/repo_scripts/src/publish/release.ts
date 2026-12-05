@@ -507,6 +507,55 @@ export async function publishRelease(
 		}
 	}
 
+	await rejectUnversionedChanges();
+
+	/**
+	 * Clients key updates on the version, so a bundle whose bytes change
+	 * without a version bump would silently differ between installs. Compare
+	 * against the live index and refuse such a publish.
+	 */
+	async function rejectUnversionedChanges(): Promise<void> {
+		const liveId = existingAssets.get(INDEX_FILENAME);
+		if (liveId === undefined || !indexAsset) return;
+		let live: IndexEntries;
+		try {
+			const res = await fetchImpl(
+				`${apiUrl}/repos/${repoRef.slug}/releases/assets/${liveId}`,
+				{
+					method: "GET",
+					headers: { ...baseHeaders, Accept: "application/octet-stream" },
+				},
+			);
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			live = indexEntries(await res.json());
+		} catch (e) {
+			log(
+				`Could not read the live ${INDEX_FILENAME}, skipping version check: ${e}`,
+			);
+			return;
+		}
+		const local = indexEntries(
+			JSON.parse(await readFile(indexAsset.path, "utf8")),
+		);
+		const unbumped = [...local]
+			.filter(([id, entry]) => {
+				const previous = live.get(id);
+				return (
+					previous !== undefined &&
+					previous.version === entry.version &&
+					previous.sha256 !== undefined &&
+					entry.sha256 !== undefined &&
+					previous.sha256 !== entry.sha256
+				);
+			})
+			.map(([id]) => id);
+		if (unbumped.length > 0) {
+			throw new Error(
+				`Extension(s) changed without a version bump: ${unbumped.join(", ")}`,
+			);
+		}
+	}
+
 	const uploadBaseUrl = release.upload_url.replace(/\{[^}]*\}$/, "");
 
 	async function renameAsset(assetId: number, name: string): Promise<void> {
@@ -590,6 +639,26 @@ export async function publishRelease(
 		pruned: pruned.sort((a, b) => a.localeCompare(b)),
 		dryRun: false,
 	};
+}
+
+type IndexEntries = Map<string, { version?: string; sha256?: string }>;
+
+function indexEntries(index: unknown): IndexEntries {
+	const entries: IndexEntries = new Map();
+	const content = (index as { content?: unknown })?.content;
+	if (!Array.isArray(content)) return entries;
+	for (const entry of content) {
+		const extdata = (entry as { extdata?: { id?: unknown; version?: unknown } })
+			?.extdata;
+		if (typeof extdata?.id !== "string") continue;
+		const sha256 = (entry as { sha256?: unknown }).sha256;
+		entries.set(extdata.id, {
+			version:
+				typeof extdata.version === "string" ? extdata.version : undefined,
+			sha256: typeof sha256 === "string" ? sha256 : undefined,
+		});
+	}
+	return entries;
 }
 
 export function parseArgs(args: string[]): PublishOptions & { help: boolean } {

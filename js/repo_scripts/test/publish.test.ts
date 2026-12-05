@@ -462,3 +462,60 @@ test("publishRelease replaces a stale partial upload", async () => {
 	expect(deletedIds.slice(0, 2)).toEqual([8, 7]);
 	expect(result.uploaded).toContain("foo.dion.js");
 });
+
+test("publishRelease refuses a changed bundle without a version bump", async () => {
+	const entry = (sha256: string) => ({
+		path: "foo.dion.js",
+		extdata: { id: "foo", version: "1.0.0" },
+		sha256,
+	});
+	const dir = await makeIndexFixture({
+		"foo.dion.js": "//{}foo",
+		"index.repo.json": JSON.stringify({
+			repo_index_version: 1,
+			content: [entry("b".repeat(64))],
+		}),
+	});
+	const uploads: string[] = [];
+	const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = String(input);
+		const method = init?.method ?? "GET";
+		if (method === "GET" && url.endsWith("/releases/tags/extensions")) {
+			return new Response(
+				JSON.stringify({
+					id: 99,
+					upload_url:
+						"https://uploads.github.com/repos/example/extensions/releases/99/assets{?name,label}",
+				}),
+				{ status: 200 },
+			);
+		}
+		if (method === "GET" && url.includes("/releases/99/assets")) {
+			return new Response(
+				JSON.stringify([{ id: 200, name: "index.repo.json" }]),
+				{ status: 200 },
+			);
+		}
+		if (method === "GET" && url.endsWith("/releases/assets/200")) {
+			return new Response(
+				JSON.stringify({
+					repo_index_version: 1,
+					content: [entry("a".repeat(64))],
+				}),
+				{ status: 200 },
+			);
+		}
+		if (method === "POST") uploads.push(url);
+		throw new Error(`Unexpected request: ${method} ${url}`);
+	}) as typeof globalThis.fetch;
+
+	await expect(
+		publishRelease({
+			cwd: dir,
+			token: "test-token",
+			fetch: mockFetch,
+			log: () => undefined,
+		}),
+	).rejects.toThrow("without a version bump: foo");
+	expect(uploads).toEqual([]);
+});
