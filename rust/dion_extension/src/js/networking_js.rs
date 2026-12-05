@@ -45,8 +45,10 @@ mod network {
 
         // A binary request body cannot ride the JSON conversion below; lift it
         // out beforehand and blank the field so the JSON path only ever sees
-        // string bodies.
+        // string bodies. The field is put back afterwards: the options object
+        // belongs to the caller, who may reuse it for a retry.
         let mut body_bytes: Option<Vec<u8>> = None;
+        let mut lifted_body = None;
         if options.get_type() == Type::Object
             && let Some(object) = options.as_object()
         {
@@ -56,6 +58,7 @@ mod network {
             {
                 body_bytes = Some(array.to_vec(context)?);
                 object.set(js_string!("body"), JsValue::undefined(), false, context)?;
+                lifted_body = Some((object.clone(), body));
             }
         }
 
@@ -63,6 +66,9 @@ mod network {
             Type::Object => crate::json::to_json(&options, context),
             _ => Ok(Some(Value::Null)),
         };
+        if let Some((object, body)) = lifted_body {
+            object.set(js_string!("body"), body, false, context)?;
+        }
 
         let (promise, resolve) = JsPromise::new_pending(context);
         let ret = promise.clone();
