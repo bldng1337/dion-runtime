@@ -142,14 +142,32 @@ fn mixed_to_paragraph(mixed: Vec<MixedContent>) -> Paragraph {
     Paragraph::Mixed { content: mixed }
 }
 
+fn child_elements<'a>(
+    parent: ElementRef<'a>,
+    tags: &'static [&'static str],
+) -> impl Iterator<Item = ElementRef<'a>> {
+    parent
+        .children()
+        .filter_map(ElementRef::wrap)
+        .filter(move |el| {
+            tags.iter()
+                .any(|tag| el.value().name().eq_ignore_ascii_case(tag))
+        })
+}
+
 fn convert_table(table: &ElementRef, doc: &Html, depth: usize) -> Vec<Row> {
     let mut rows = Vec::new();
     if depth >= MAX_HTML_DEPTH {
         return rows;
     }
-    for tr in table.select(&Selector::parse("tr").unwrap()) {
+    // Only this table's own rows and cells: a descendant selector would also
+    // pick up those of a nested table, which its cell already renders.
+    for tr in child_elements(*table, &["tr"]).chain(
+        child_elements(*table, &["thead", "tbody", "tfoot"])
+            .flat_map(|section| child_elements(section, &["tr"])),
+    ) {
         let mut cells = Vec::new();
-        for cell in tr.select(&Selector::parse("th, td").unwrap()) {
+        for cell in child_elements(tr, &["th", "td"]) {
             let mixed = element_inner_to_mixed(cell, doc, depth + 1);
             cells.push(mixed_to_paragraph(mixed));
         }
@@ -1018,6 +1036,21 @@ mod tests {
         assert!(looks_like_xml("  <?xml version=\"1.0\"?>\n<feed/>"));
         assert!(!looks_like_xml("<!DOCTYPE html><html></html>"));
         assert!(!looks_like_xml("<feed></feed>"));
+    }
+
+    #[test]
+    fn nested_table_rows_render_once() {
+        let doc = Html::parse_document(
+            "<table><tr><td>outer<table><tr><td>inner</td></tr></table></td></tr></table>",
+        );
+        let paragraphs = element_to_paragraph_list(doc.root_element(), &doc);
+        let json = serde_json::to_string(&paragraphs).unwrap();
+        assert_eq!(json.matches("inner").count(), 1, "{json}");
+        let Some(Paragraph::Table { columns }) = paragraphs.first() else {
+            panic!("expected a table: {json}");
+        };
+        assert_eq!(columns.len(), 1);
+        assert_eq!(columns[0].cells.len(), 1);
     }
 
     #[test]
