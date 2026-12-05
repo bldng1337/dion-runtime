@@ -57,6 +57,8 @@ const LATEST_DEFINITION: Setting = {
 };
 export const USER_AGENT_SETTING = "lnreader:userAgent";
 const PAGE_CONCURRENCY = 4;
+/** Every page is fetched up front, so a bogus page count must not turn into endless requests. */
+const MAX_PAGES = 1000;
 
 function statusOf(status: string | undefined): ReleaseStatus {
 	switch (status) {
@@ -348,8 +350,14 @@ export function createExtension(meta: PluginMeta, code: string) {
 
 		async chapters(path: string, novel: SourceNovel): Promise<ChapterItem[]> {
 			const chapters = [...(novel.chapters ?? [])];
-			const totalPages = Number(novel.totalPages ?? 0);
-			if (!this.plugin.parsePage || totalPages < 1) return chapters;
+			const reported = Number(novel.totalPages ?? 0);
+			if (!this.plugin.parsePage || !(reported >= 1)) return chapters;
+			const totalPages = Math.min(Math.floor(reported), MAX_PAGES);
+			if (reported > MAX_PAGES) {
+				console.warn(
+					`Plugin reported ${reported} chapter pages; reading the first ${MAX_PAGES}`,
+				);
+			}
 			// Page 1 comes from parseNovel unless it returned no chapters (the
 			// app fetches a page only when it has nothing stored for it).
 			const pages: string[] = [];
