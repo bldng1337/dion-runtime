@@ -59,13 +59,13 @@ export class PluginStorage {
 				console.warn(`LNReader storage file is unreadable: ${error}`);
 			}
 		} else if (path) {
-			await storage.#migrateFromCache(name);
+			await storage.#migrateFromCache(name, path);
 		}
 		return storage;
 	}
 
 	/** Earlier versions kept the items in a kv cache of the same name. */
-	async #migrateFromCache(name: string): Promise<void> {
+	async #migrateFromCache(name: string, path: string): Promise<void> {
 		let cache: Cache;
 		try {
 			cache = openKvCache(name);
@@ -79,8 +79,18 @@ export class PluginStorage {
 			}
 		}
 		if (this.#items.size > 0) {
-			this.#schedulePersist();
-			await this.flush();
+			// Written directly rather than through #schedulePersist, which
+			// swallows failures: the cache stays the only copy until this
+			// write has succeeded.
+			try {
+				await writeTextFile(
+					path,
+					JSON.stringify(Object.fromEntries(this.#items)),
+				);
+			} catch (error) {
+				console.warn(`LNReader storage migration failed: ${error}`);
+				return;
+			}
 			await cache.clear();
 		}
 	}
