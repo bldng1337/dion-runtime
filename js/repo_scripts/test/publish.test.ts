@@ -342,6 +342,8 @@ test("publishRelease --init writes workflow and package script without network",
 		cwd: dir,
 		init: true,
 		tag: "nightly",
+		repo: "example/extensions",
+		concurrency: 2,
 		log: () => undefined,
 	});
 
@@ -356,7 +358,7 @@ test("publishRelease --init writes workflow and package script without network",
 
 	const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
 	expect(pkg.scripts["publish-extensions"]).toBe(
-		"dion-build-index && dion-publish --tag nightly",
+		"dion-build-index && dion-publish --tag nightly --repo example/extensions --concurrency 2",
 	);
 });
 

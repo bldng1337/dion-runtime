@@ -102,6 +102,26 @@ test("buildSite derives release index url and embeds deep links", async () => {
 	expect(pkg.scripts["build-site"]).toBeDefined();
 });
 
+test("buildSite --init writes the given options into the script and workflow", async () => {
+	const dir = await makeFixtureRepo();
+	await buildSite({
+		cwd: dir,
+		out: "public",
+		releaseTag: "nightly",
+		init: true,
+	});
+
+	const workflow = await readFile(
+		join(dir, ".github/workflows/site.yml"),
+		"utf8",
+	);
+	expect(workflow).toContain("path: public");
+	const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+	expect(pkg.scripts["build-site"]).toBe(
+		"dion-build-index && dion-build-site --out public --release-tag nightly",
+	);
+});
+
 test("buildSite honors an explicit --index-url", async () => {
 	const dir = await makeFixtureRepo();
 	await buildSite({

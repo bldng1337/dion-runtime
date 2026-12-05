@@ -5,7 +5,7 @@ import { valibot as vs } from "@dion-js/runtime-types/extension";
 import { argv, file } from "bun";
 import Handlebars from "handlebars";
 import * as v from "valibot";
-import { safeUrl, yamlScalar } from "../utils/quote.ts";
+import { safeUrl, shellWord, yamlScalar } from "../utils/quote.ts";
 import { loadTemplate } from "../create/loader.ts" with { type: "macro" };
 import {
 	gitDefaultBranch,
@@ -38,7 +38,7 @@ const DEFAULT_RELEASE_TAG = "extensions";
 const HTTP_SCHEMES = ["http:", "https:"];
 const IMAGE_SCHEMES = ["http:", "https:", "data:"];
 
-function workflowYaml(branch: string): string {
+function workflowYaml(branch: string, out: string): string {
 	return `name: Deploy extension site
 
 on:
@@ -85,7 +85,7 @@ jobs:
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .site
+          path: ${yamlScalar(out)}
 
       - name: Deploy
         id: deployment
@@ -93,11 +93,32 @@ jobs:
 `;
 }
 
+/** The build-site script for the options `--init` was given. */
+function buildSiteScriptCommand(options: SiteOptions): string {
+	const indexParts = ["dion-build-index"];
+	const siteParts = ["dion-build-site"];
+	if (options.source && options.source !== DEFAULT_SOURCE) {
+		indexParts.push("--out", shellWord(options.source));
+		siteParts.push("--source", shellWord(options.source));
+	}
+	if (options.out && options.out !== DEFAULT_OUT) {
+		siteParts.push("--out", shellWord(options.out));
+	}
+	if (options.indexUrl) {
+		siteParts.push("--index-url", shellWord(options.indexUrl));
+	}
+	if (options.releaseTag && options.releaseTag !== DEFAULT_RELEASE_TAG) {
+		siteParts.push("--release-tag", shellWord(options.releaseTag));
+	}
+	return `${indexParts.join(" ")} && ${siteParts.join(" ")}`;
+}
+
 async function initWorkflow(
 	cwd: string,
-	force: boolean,
+	options: SiteOptions,
 	log: (msg: string) => void,
 ): Promise<void> {
+	const force = options.force ?? false;
 	const workflowPath = join(cwd, ".github/workflows/site.yml");
 	if (!force && (await file(workflowPath).exists())) {
 		log(
@@ -106,7 +127,10 @@ async function initWorkflow(
 	} else {
 		const branch = await gitDefaultBranch(cwd);
 		await mkdir(dirname(workflowPath), { recursive: true });
-		await writeFile(workflowPath, workflowYaml(branch));
+		await writeFile(
+			workflowPath,
+			workflowYaml(branch, options.out ?? DEFAULT_OUT),
+		);
 		log(`Wrote .github/workflows/site.yml (branch: ${branch})`);
 	}
 
@@ -114,10 +138,10 @@ async function initWorkflow(
 	if (await file(pkgPath).exists()) {
 		const pkg = await file(pkgPath).json();
 		pkg.scripts ??= {};
-		if (pkg.scripts["build-site"] === undefined) {
-			pkg.scripts["build-site"] = "dion-build-index && dion-build-site";
+		if (pkg.scripts["build-site"] === undefined || force) {
+			pkg.scripts["build-site"] = buildSiteScriptCommand(options);
 			await writeFile(pkgPath, `${JSON.stringify(pkg, null, "\t")}\n`);
-			log('Added "build-site" script to package.json');
+			log('Updated "build-site" script in package.json');
 		}
 	}
 	log(
@@ -275,7 +299,7 @@ export async function buildSite(options: SiteOptions = {}): Promise<void> {
 	log(`  add repo:  ${addRepoLink}`);
 
 	if (options.init) {
-		await initWorkflow(cwd, options.force ?? false, log);
+		await initWorkflow(cwd, options, log);
 	}
 }
 

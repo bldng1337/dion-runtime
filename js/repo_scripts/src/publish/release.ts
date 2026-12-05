@@ -284,6 +284,18 @@ function buildPublishScriptCommand(options: PublishOptions): string {
 	if (options.title && options.title !== (options.tag ?? DEFAULT_TAG)) {
 		publishParts.push("--title", shellWord(options.title));
 	}
+	if (options.notes && options.notes !== DEFAULT_NOTES) {
+		publishParts.push("--notes", shellWord(options.notes));
+	}
+	if (options.repo) {
+		publishParts.push("--repo", shellWord(options.repo));
+	}
+	if (options.apiUrl) {
+		publishParts.push("--api-url", shellWord(options.apiUrl));
+	}
+	if (options.concurrency && options.concurrency !== DEFAULT_CONCURRENCY) {
+		publishParts.push("--concurrency", String(options.concurrency));
+	}
 	if (options.prune === false) {
 		publishParts.push("--no-prune");
 	}
