@@ -35,9 +35,7 @@ mod permission {
         context: &mut Context,
     ) -> JsResult<JsValue> {
         let permission: JsResult<Permission> = serde_json::from_value(
-            permission
-                .to_json(context)?
-                .unwrap_or(serde_json::Value::Null),
+            crate::json::to_json(&permission, context)?.unwrap_or(serde_json::Value::Null),
         )
         .map_err(|e| {
             JsError::from_native(
@@ -130,7 +128,7 @@ mod permission {
     #[boa(rename = "hasPermission")]
     fn has_permission(permission: JsValue, context: &mut Context) -> JsResult<JsValue> {
         let permission: JsResult<Permission> = serde_json::from_value(
-            permission.to_json(context)?.unwrap_or(Value::Null),
+            crate::json::to_json(&permission, context)?.unwrap_or(Value::Null),
         )
         .map_err(|e| {
             JsError::from_native(

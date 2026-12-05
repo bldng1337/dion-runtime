@@ -26,7 +26,7 @@ mod auth {
     use crate::extension::executor::ExtensionRuntimeDataContainer;
 
     fn merge_auth(account: JsValue, context: &mut Context) -> JsResult<JsValue> {
-        let account_json = account.to_json(context)?;
+        let account_json = crate::json::to_json(&account, context)?;
         let account: JsResult<Account> =
             serde_json::from_value(account_json.unwrap_or(serde_json::json!(null))).map_err(|e| {
                 JsError::from_native(

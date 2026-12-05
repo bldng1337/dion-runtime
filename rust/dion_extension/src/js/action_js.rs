@@ -25,14 +25,14 @@ mod action {
 
     #[boa(rename = "doAction")]
     fn do_action(action: JsValue, context: &mut Context) -> JsResult<JsValue> {
-        let action: JsResult<Action> =
-            serde_json::from_value(action.to_json(context)?.unwrap_or(serde_json::Value::Null))
-                .map_err(|e| {
-                    JsError::from_native(
-                        JsNativeError::error()
-                            .with_message(format!("Failed to parse action: {}", e)),
-                    )
-                });
+        let action: JsResult<Action> = serde_json::from_value(
+            crate::json::to_json(&action, context)?.unwrap_or(serde_json::Value::Null),
+        )
+        .map_err(|e| {
+            JsError::from_native(
+                JsNativeError::error().with_message(format!("Failed to parse action: {}", e)),
+            )
+        });
 
         let (promise, resolve) = JsPromise::new_pending(context);
         let ret = promise.clone();

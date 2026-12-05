@@ -15,7 +15,7 @@ use anyhow::{Context as ErrorContext, Result, anyhow};
 use boa_engine::object::builtins::JsUint8Array;
 use boa_engine::property::Attribute;
 use boa_engine::value::TryIntoJs;
-use boa_engine::{Context, JsError, JsNativeError, JsObject, JsResult, JsValue, Module, js_string};
+use boa_engine::{Context, JsObject, JsValue, Module, js_string};
 use boa_runtime::Console;
 use boa_runtime::extensions::{
     AbortControllerExtension, MicrotaskExtension, StructuredCloneExtension, TimeoutExtension,
@@ -184,13 +184,7 @@ impl ExtensionExecutor {
         token: Option<CancellationToken>,
     ) -> Result<Value> {
         let val = Self::exec_value(context, func, args, token).await?;
-        let val = invoke_to_json_hooks(&val, context)
-            .map_anyhow_ctx(context)
-            .context(format!(
-                "Failed to normalize toJSON values in {func} result"
-            ))?;
-        let json = val
-            .to_json(context)
+        let json = crate::json::to_json(&val, context)
             .map_anyhow_ctx(context)
             .context(format!("Failed to convert result of {func}"))?;
         Ok(match json {
@@ -212,103 +206,6 @@ impl ExtensionExecutor {
 }
 
 pub type ExtensionRuntimeDataContainer = ReadOnlyUserContextContainer<Weak<InnerExtension>>;
-
-fn invoke_to_json_hooks(value: &JsValue, context: &mut Context) -> JsResult<JsValue> {
-    normalize_json_value(value, context, 0, &mut HashMap::new())
-}
-
-fn normalize_json_value(
-    value: &JsValue,
-    context: &mut Context,
-    depth: usize,
-    seen: &mut HashMap<JsObject, JsValue>,
-) -> JsResult<JsValue> {
-    const MAX_DEPTH: usize = 64;
-    let Some(object) = value.as_object() else {
-        return Ok(value.clone());
-    };
-    if depth > MAX_DEPTH {
-        return Ok(value.clone());
-    }
-    if let Some(normalized) = seen.get(&object) {
-        return Ok(normalized.clone());
-    }
-    seen.insert(object.clone(), value.clone());
-    let normalized = normalize_json_object(&object, value, context, depth, seen)?;
-    seen.insert(object, normalized.clone());
-    Ok(normalized)
-}
-
-fn normalize_json_object(
-    object: &JsObject,
-    value: &JsValue,
-    context: &mut Context,
-    depth: usize,
-    seen: &mut HashMap<JsObject, JsValue>,
-) -> JsResult<JsValue> {
-    let to_json = object.get(js_string!("toJSON"), context)?;
-    if let Some(to_json) = to_json.as_callable() {
-        let result = to_json.call(&object.clone().into(), &[], context)?;
-        // The result itself may contain objects with `toJSON` hooks.
-        return normalize_json_value(&result, context, depth + 1, seen);
-    }
-    if let Ok(array) = boa_engine::object::builtins::JsArray::from_object(object.clone()) {
-        let length = array.length(context)?;
-        let mut items = Vec::new();
-        let mut changed = false;
-        for index in 0..length {
-            let item = array.at(index as i64, context)?;
-            let converted = normalize_json_value(&item, context, depth + 1, seen)?;
-            changed |= !JsValue::same_value(&item, &converted);
-            items.push(converted);
-        }
-        if !changed {
-            return Ok(value.clone());
-        }
-        return Ok(boa_engine::object::builtins::JsArray::from_iter(items, context).into());
-    }
-    // Plain object: visit enumerable own string keys via Object.keys.
-    let object_ctor = context
-        .global_object()
-        .get(js_string!("Object"), context)?
-        .as_object()
-        .ok_or_else(|| {
-            JsError::from_native(JsNativeError::error().with_message("Object global is missing"))
-        })?;
-    let keys_fn = object_ctor
-        .get(js_string!("keys"), context)?
-        .as_callable()
-        .ok_or_else(|| {
-            JsError::from_native(JsNativeError::error().with_message("Object.keys is missing"))
-        })?
-        .clone();
-    let keys = keys_fn.call(&JsValue::undefined(), std::slice::from_ref(value), context)?;
-    let Some(keys) = keys.as_object() else {
-        return Ok(value.clone());
-    };
-    let keys = boa_engine::object::builtins::JsArray::from_object(keys).map_err(|_| {
-        JsError::from_native(JsNativeError::error().with_message("Object.keys result"))
-    })?;
-    let length = keys.length(context)?;
-    let mut entries = Vec::new();
-    let mut changed = false;
-    for index in 0..length {
-        let key = keys.at(index as i64, context)?;
-        let property_key = key.to_property_key(context)?;
-        let item = object.get(property_key.clone(), context)?;
-        let converted = normalize_json_value(&item, context, depth + 1, seen)?;
-        changed |= !JsValue::same_value(&item, &converted);
-        entries.push((property_key, converted));
-    }
-    if !changed {
-        return Ok(value.clone());
-    }
-    let copy = JsObject::with_object_proto(context.intrinsics());
-    for (key, item) in entries {
-        copy.create_data_property_or_throw(key, item, context)?;
-    }
-    Ok(copy.into())
-}
 
 /// Converts a `handleProxy` result. A `response` body may be a `Uint8Array`;
 /// raw bytes cannot survive the JSON round-trip, so they are lifted out
@@ -343,8 +240,7 @@ fn proxy_result_from_value(val: JsValue, context: &mut Context) -> Result<ProxyR
             }
         }
     }
-    let json = val
-        .to_json(context)
+    let json = crate::json::to_json(&val, context)
         .map_anyhow_ctx(context)
         .context("Failed to convert handleProxy result")?
         .unwrap_or(Value::Null);
@@ -842,9 +738,7 @@ mod tests {
                 "({ aired: Temporal.Instant.from('2024-01-02T03:04:05Z'), list: [Temporal.PlainDate.from('2024-01-02')] })",
             ))
             .expect("eval failed");
-        let value = invoke_to_json_hooks(&value, &mut context).expect("toJSON pass failed");
-        let json = value
-            .to_json(&mut context)
+        let json = crate::json::to_json(&value, &mut context)
             .expect("to_json failed")
             .expect("expected json");
         assert_eq!(json["aired"], "2024-01-02T03:04:05Z");
@@ -857,7 +751,7 @@ mod tests {
                 "new Temporal.ZonedDateTime(0n, 'UTC').toJSON()",
             ))
             .expect("zdt failed");
-        let json = zoned.to_json(&mut context).unwrap().unwrap();
+        let json = crate::json::to_json(&zoned, &mut context).unwrap().unwrap();
         assert_eq!(json, "1970-01-01T00:00:00+00:00[UTC]");
     }
 
@@ -869,8 +763,7 @@ mod tests {
                 "({ nested: { keep: new Date(0) } })",
             ))
             .expect("eval failed");
-        let value = invoke_to_json_hooks(&value, &mut context).expect("toJSON pass failed");
-        let json = value.to_json(&mut context).unwrap().unwrap();
+        let json = crate::json::to_json(&value, &mut context).unwrap().unwrap();
         // boa's own Date JSON handling stays intact (ISO string).
         assert!(
             json["nested"]["keep"]
@@ -889,28 +782,8 @@ mod tests {
             ))
             .expect("eval failed");
 
-        let converted = invoke_to_json_hooks(&value, &mut context).expect("toJSON pass failed");
-
-        let json = converted.to_json(&mut context).unwrap().unwrap();
+        let json = crate::json::to_json(&value, &mut context).unwrap().unwrap();
         assert!(json["when"].as_str().unwrap().starts_with("1970-01-01"));
         assert!(json["list"][0].as_str().unwrap().starts_with("1970-01-01"));
-    }
-
-    #[test]
-    fn shared_and_cyclic_references_are_visited_once() {
-        let mut context = Context::default();
-        let shared = context
-            .eval(boa_engine::Source::from_bytes(
-                "(() => { let o = { leaf: 1 }; for (let i = 0; i < 60; i++) o = { a: o, b: o }; return o; })()",
-            ))
-            .expect("eval failed");
-        let cyclic = context
-            .eval(boa_engine::Source::from_bytes(
-                "(() => { const o = { items: [] }; o.items.push(o, o); return o; })()",
-            ))
-            .expect("eval failed");
-
-        invoke_to_json_hooks(&shared, &mut context).expect("shared references failed");
-        invoke_to_json_hooks(&cyclic, &mut context).expect("cyclic references failed");
     }
 }

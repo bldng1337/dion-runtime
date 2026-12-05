@@ -60,7 +60,7 @@ mod network {
         }
 
         let options = match options.get_type() {
-            Type::Object => options.to_json(context),
+            Type::Object => crate::json::to_json(&options, context),
             _ => Ok(Some(Value::Null)),
         };
 

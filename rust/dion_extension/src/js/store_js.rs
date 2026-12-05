@@ -25,7 +25,7 @@ mod store {
 
     #[boa(rename = "set")]
     fn set(key: String, value: JsValue, context: &mut Context) -> JsResult<JsValue> {
-        let value: Value = value.to_json(context)?.unwrap_or(Value::Null);
+        let value: Value = crate::json::to_json(&value, context)?.unwrap_or(Value::Null);
 
         let (promise, resolve) = JsPromise::new_pending(context);
         let ret = promise.clone();

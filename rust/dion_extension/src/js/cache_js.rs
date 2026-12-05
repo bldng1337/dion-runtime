@@ -70,7 +70,7 @@ fn parse_options(value: &JsValue, context: &mut Context) -> JsResult<CacheOption
             max_bytes: None,
         });
     }
-    let json = value.to_json(context)?.unwrap_or(serde_json::Value::Null);
+    let json = crate::json::to_json(value, context)?.unwrap_or(serde_json::Value::Null);
     serde_json::from_value(json).map_err(|e| {
         JsError::from_native(
             JsNativeError::error().with_message(format!("Invalid cache options: {e}")),
@@ -135,7 +135,7 @@ fn to_cache_value(value: &JsValue, context: &mut Context) -> JsResult<CacheValue
     {
         return Ok(CacheValue::Binary(array.to_vec(context)?));
     }
-    let json = value.to_json(context)?.unwrap_or(serde_json::Value::Null);
+    let json = crate::json::to_json(value, context)?.unwrap_or(serde_json::Value::Null);
     Ok(CacheValue::Json(json))
 }
 

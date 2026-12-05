@@ -127,8 +127,7 @@ mod setting {
                 async move |context: &RefCell<&mut Context>| {
                     match async {
                         let setting: Setting = serde_json::from_value(
-                            setting
-                                .to_json(&mut context.borrow_mut())?
+                            crate::json::to_json(&setting, &mut context.borrow_mut())?
                                 .unwrap_or(Value::Null),
                         )
                         .map_err(JsError::from_rust)?;
@@ -186,22 +185,20 @@ mod setting {
         value: JsValue,
         context: &mut Context,
     ) -> JsResult<JsValue> {
-        let entryid: EntryId = serde_json::from_value(
-            entry.to_json(context)?.unwrap_or(Value::Null),
-        )
-        .map_err(|e| {
-            JsError::from_native(
-                JsNativeError::error().with_message(format!("Failed to parse entry id {}", e)),
-            )
-        })?;
-        let settingvalue: SettingValue = serde_json::from_value(
-            value.to_json(context)?.unwrap_or(Value::Null),
-        )
-        .map_err(|e| {
-            JsError::from_native(
-                JsNativeError::error().with_message(format!("Failed to parse value {}", e)),
-            )
-        })?;
+        let entryid: EntryId =
+            serde_json::from_value(crate::json::to_json(&entry, context)?.unwrap_or(Value::Null))
+                .map_err(|e| {
+                JsError::from_native(
+                    JsNativeError::error().with_message(format!("Failed to parse entry id {}", e)),
+                )
+            })?;
+        let settingvalue: SettingValue =
+            serde_json::from_value(crate::json::to_json(&value, context)?.unwrap_or(Value::Null))
+                .map_err(|e| {
+                JsError::from_native(
+                    JsNativeError::error().with_message(format!("Failed to parse value {}", e)),
+                )
+            })?;
 
         let (promise, resolve) = JsPromise::new_pending(context);
         let ret = promise.clone();

@@ -44,7 +44,7 @@ fn parse_options<T: serde::de::DeserializeOwned + Default>(
     if value.is_undefined() || value.is_null() {
         return Ok(T::default());
     }
-    let json = value.to_json(context)?.unwrap_or(serde_json::Value::Null);
+    let json = crate::json::to_json(value, context)?.unwrap_or(serde_json::Value::Null);
     serde_json::from_value(json).map_err(|e| {
         JsError::from_native(
             JsNativeError::error().with_message(format!("Invalid options object: {e}")),
