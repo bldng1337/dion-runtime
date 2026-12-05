@@ -238,45 +238,31 @@ pub(crate) async fn ensure_access(
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| resolved.clone())
     };
+    let root = permission_root.to_string_lossy().into_owned();
     let permission = Permission::Storage {
-        path: permission_root.to_string_lossy().into_owned(),
+        path: root.clone(),
         write,
     };
 
-    let granted = ext
-        .store
-        .read()
-        .await
-        .permission
-        .has_permission(&permission);
-    if granted {
-        return Ok(resolved);
-    }
-
-    // Prompt WITHOUT holding the store lock: the host prompt may re-enter
-    // the runtime and would deadlock on the RwLock.
     let ext_name = ext.store.read().await.data.name.clone();
     let message = format!(
         "Extension \"{ext_name}\" wants to {action} {}",
         resolved.to_string_lossy()
     );
     let granted = ext
-        .client
-        .request_permission(&permission, Some(message))
+        .prompt_permission(
+            format!("storage:{write}:{root}"),
+            permission,
+            message,
+            PermissionStore::has_permission,
+            PermissionStore::grant,
+        )
         .await?;
     if !granted {
         bail!(
             "Storage permission for {} was denied",
             resolved.to_string_lossy()
         );
-    }
-    {
-        let mut store = ext.store.write().await;
-        store.permission.grant(permission);
-    }
-    let snapshot = ext.store.read().await.permission.get_permissions().clone();
-    if let Err(err) = PermissionStore::persist(&snapshot, ext.client.as_ref()).await {
-        log::warn!("Failed to persist granted permissions: {err:?}");
     }
     Ok(resolved)
 }
