@@ -257,7 +257,15 @@ pub(crate) fn build_extension_repo(index_url: &str, store: &RepoStore) -> Extens
 /// `repo.json` → `index_v2` redirects, gzipped protobuf stores).
 pub async fn fetch_repo(index_url: &str) -> Result<RepoIndex> {
     let store = fetch_store(index_url.to_string()).await?;
-    let extensions = fetch_extensions(&store).await?;
+    let mut extensions = fetch_extensions(&store).await?;
+    // A remote index must not point installs at local files.
+    extensions.retain(|ext| {
+        let remote = dion_runtime::file_url::is_remote_url(&ext.apk_url);
+        if !remote {
+            log::warn!("Skipping {}: APK location is not an http(s) url", ext.pkg);
+        }
+        remote
+    });
     Ok(RepoIndex { store, extensions })
 }
 

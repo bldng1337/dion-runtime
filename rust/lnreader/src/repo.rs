@@ -12,6 +12,7 @@ use dion_runtime::data::{
     permission::Permission,
     source::{Link, MediaType},
 };
+use dion_runtime::file_url::is_remote_url;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -87,6 +88,13 @@ impl RepoIndex {
         let mut plugins: Vec<PluginItem> = Vec::with_capacity(entries.len());
         for entry in entries {
             match serde_json::from_value::<PluginItem>(entry) {
+                // A remote index must not point installs at local files.
+                Ok(item) if is_remote_url(url) && !is_remote_url(&item.url) => {
+                    log::warn!(
+                        "Skipping LNReader plugin {} in {url}: not an http(s) location",
+                        item.id
+                    );
+                }
                 Ok(item) => {
                     plugins.retain(|existing| existing.id != item.id);
                     plugins.push(item);
