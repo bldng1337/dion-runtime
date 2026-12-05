@@ -13,7 +13,7 @@ export function makeFormdata(
 	seperator: string = "&",
 ) {
 	return Object.keys(data)
-		.filter((key) => data[key] !== undefined)
+		.filter((key) => data[key] !== undefined && data[key] !== null)
 		.map((key) => stringifypair(key, `${data[key]}`))
 		.filter((e) => e !== "")
 		.join(seperator);
@@ -33,7 +33,7 @@ export function trywrap<T>(a: () => T): T | undefined {
 }
 
 function stringifypair(a: string, b: string) {
-	if (b.length === 0 || a.length === 0) return "";
+	if (a.length === 0) return "";
 	return `${encodeURL(a)}=${encodeURL(b)}`;
 }
 
@@ -43,10 +43,11 @@ export function makeurl(
 	seperator: string = "&",
 ) {
 	const params = Object.keys(query)
-		.filter((a) => query[a] !== undefined)
+		.filter((a) => query[a] !== undefined && query[a] !== null)
 		.map((a) =>
 			isList(query[a])
 				? (query[a] as Array<unknown>)
+						.filter((e) => e !== undefined && e !== null)
 						.map((e: unknown) => stringifypair(a, `${e}`))
 						.filter((e) => e !== "")
 						.join(seperator)
