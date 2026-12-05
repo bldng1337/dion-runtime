@@ -20,7 +20,7 @@ pub fn install() {
 struct AndroidContentResolver;
 
 impl dion_extension::content::ContentUriHandler for AndroidContentResolver {
-    fn read(&self, uri: &str) -> Result<Vec<u8>> {
+    fn read(&self, uri: &str, limit: usize) -> Result<Vec<u8>> {
         with_env(|env| {
             let mut scope = JniScope::new(env)?;
             let resolver = scope.content_resolver()?;
@@ -39,7 +39,7 @@ impl dion_extension::content::ContentUriHandler for AndroidContentResolver {
             if stream.is_null() {
                 bail!("ContentResolver.openInputStream returned null for {uri}");
             }
-            let result = read_stream(scope.env(), &stream);
+            let result = read_stream(scope.env(), &stream, limit);
             // Closed on every path; a pending exception from the read has to
             // be cleared first or the close call itself would abort.
             clear_exception(scope.env());
@@ -104,7 +104,7 @@ impl dion_extension::content::ContentUriHandler for AndroidContentResolver {
 /// Copies an `InputStream` into a Rust buffer through one reusable Java
 /// array, instead of collecting it in a `ByteArrayOutputStream` and copying
 /// that out again (three copies of the whole file at once).
-fn read_stream(env: &mut jni::JNIEnv, stream: &JObject) -> Result<Vec<u8>> {
+fn read_stream(env: &mut jni::JNIEnv, stream: &JObject, limit: usize) -> Result<Vec<u8>> {
     let buf = env
         .new_byte_array(READ_CHUNK)
         .context("Failed to allocate read buffer")?;
@@ -120,6 +120,9 @@ fn read_stream(env: &mut jni::JNIEnv, stream: &JObject) -> Result<Vec<u8>> {
             break;
         }
         let read = read.min(READ_CHUNK) as usize;
+        if bytes.len() + read > limit {
+            bail!("Document is larger than the {limit} byte limit");
+        }
         env.get_byte_array_region(&buf, 0, &mut chunk[..read])
             .context("Failed to copy read buffer")?;
         bytes.extend(chunk[..read].iter().map(|&b| b as u8));

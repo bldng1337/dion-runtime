@@ -14,7 +14,11 @@
 
 use std::sync::{Arc, OnceLock};
 
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, bail};
+
+/// The largest document a `content://` read returns. Reads are whole-file,
+/// so without a cap a large document exhausts memory and aborts the process.
+pub const MAX_CONTENT_BYTES: usize = 256 * 1024 * 1024;
 
 /// File facts resolved from a `content://` URI.
 #[derive(Debug, Clone, Default)]
@@ -28,7 +32,8 @@ pub struct ContentStat {
 /// Reads and stats `content://` URIs. Implementations must be callable from
 /// any thread (the JS executor runs on tokio workers).
 pub trait ContentUriHandler: Send + Sync {
-    fn read(&self, uri: &str) -> Result<Vec<u8>>;
+    /// Reads the whole document, failing once it exceeds `limit` bytes.
+    fn read(&self, uri: &str, limit: usize) -> Result<Vec<u8>>;
     fn stat(&self, uri: &str) -> Result<ContentStat>;
 }
 
@@ -57,7 +62,17 @@ fn handler() -> Result<&'static Arc<dyn ContentUriHandler>> {
 }
 
 pub(crate) fn read_content(uri: &str) -> Result<Vec<u8>> {
-    handler()?.read(uri)
+    let handler = handler()?;
+    // Providers do not always report a size, so the read enforces the cap
+    // too; this only fails early when one does.
+    if let Ok(ContentStat {
+        size: Some(size), ..
+    }) = handler.stat(uri)
+        && size > MAX_CONTENT_BYTES as u64
+    {
+        bail!("{uri} is {size} bytes, more than the {MAX_CONTENT_BYTES} byte limit");
+    }
+    handler.read(uri, MAX_CONTENT_BYTES)
 }
 
 pub(crate) fn stat_content(uri: &str) -> Result<ContentStat> {
@@ -71,7 +86,7 @@ mod tests {
     struct Fixed;
 
     impl ContentUriHandler for Fixed {
-        fn read(&self, uri: &str) -> Result<Vec<u8>> {
+        fn read(&self, uri: &str, _limit: usize) -> Result<Vec<u8>> {
             Ok(uri.as_bytes().to_vec())
         }
         fn stat(&self, _uri: &str) -> Result<ContentStat> {
