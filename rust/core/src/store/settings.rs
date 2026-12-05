@@ -4,7 +4,7 @@ use crate::{
     client_data::ExtensionClient,
     data::settings::{Setting, SettingKind, SettingValue},
 };
-use anyhow::{anyhow, bail, Result};
+use anyhow::{anyhow, bail, Context, Result};
 
 #[derive(Debug, Clone)]
 pub struct SettingStore {
@@ -74,8 +74,9 @@ impl SettingStore {
         let map = self.get_settings_mut(kind);
         map.get_mut(id)
             .ok_or(anyhow!("Couldnt find {} Setting: {}", kind, id))?
-            .value = value;
-        Ok(())
+            .value
+            .overwrite(&value)
+            .with_context(|| format!("Failed setting {kind} Setting {id}"))
     }
 
     pub fn get_setting(&self, id: &str, kind: &SettingKind) -> Result<&Setting> {
@@ -113,5 +114,50 @@ impl Display for SettingKind {
         match self {
             SettingKind::Extension => f.write_str("Extension"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_setting_rejects_a_value_of_another_type() {
+        let mut store = SettingStore {
+            extension_setting: HashMap::new(),
+            loaded: true,
+        };
+        let value = SettingValue::Number { data: 1.0 };
+        store
+            .merge_setting_definition(
+                "count".to_string(),
+                &SettingKind::Extension,
+                Setting {
+                    label: "Count".to_string(),
+                    value: value.clone(),
+                    default: value,
+                    visible: true,
+                    ui: None,
+                },
+            )
+            .unwrap();
+
+        let wrong = SettingValue::String {
+            data: "x".to_string(),
+        };
+        assert!(store
+            .set_setting("count", &SettingKind::Extension, wrong)
+            .is_err());
+        store
+            .set_setting(
+                "count",
+                &SettingKind::Extension,
+                SettingValue::Number { data: 2.0 },
+            )
+            .unwrap();
+        assert!(matches!(
+            store.get_setting("count", &SettingKind::Extension).unwrap().value,
+            SettingValue::Number { data } if data == 2.0
+        ));
     }
 }
