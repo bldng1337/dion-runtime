@@ -1,6 +1,6 @@
 //! Reading LNReader plugin code and turning it into a Dion extension.
 
-use std::collections::HashSet;
+use std::{collections::HashSet, time::Duration};
 
 use anyhow::{Context, Result, anyhow, bail};
 use boa_engine::{Context as JsContext, JsValue, Source, js_string};
@@ -88,10 +88,29 @@ const INFO_SCRIPT: &str = r#"
 /// constructor never terminates cannot hang the install.
 const INFO_LOOP_LIMIT: u64 = 50_000_000;
 
+/// The loop limit does not cover regex backtracking, so a catastrophic
+/// pattern in a plugin would otherwise stall the install for good. The
+/// blocking thread cannot be stopped, but the install no longer waits on it.
+const INFO_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// Reads a plugin's id, name, site, version and icon from its code.
 pub async fn read_plugin_info(code: String) -> Result<PluginInfo> {
-    tokio::task::spawn_blocking(move || read_plugin_info_blocking(&code))
+    read_plugin_info_within(code, INFO_TIMEOUT).await
+}
+
+async fn read_plugin_info_within(code: String, timeout: Duration) -> Result<PluginInfo> {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    // A detached thread rather than spawn_blocking: the runtime waits for
+    // blocking tasks when it shuts down, and this one may never finish.
+    std::thread::Builder::new()
+        .name("lnreader-plugin-info".into())
+        .spawn(move || {
+            let _ = send.send(read_plugin_info_blocking(&code));
+        })
+        .context("Failed to start reading the plugin")?;
+    tokio::time::timeout(timeout, receive)
         .await
+        .map_err(|_| anyhow!("Reading the plugin took too long"))?
         .context("Plugin metadata task panicked")?
 }
 
@@ -258,6 +277,13 @@ mod tests {
     }
 
     const TS_PLUGIN: &str = r#"var e=this&&this.__awaiter||function(){};Object.defineProperty(exports,"__esModule",{value:!0});var t=require("cheerio"),o=require("@libs/storage"),n=require("@libs/filterInputs"),u=function(){function e(){this.id="royalroad",this.name="Royal Road[test]",this.version="2.3.4",this.icon="src/en/royalroad/icon.png",this.site="https://www.royalroad.com/",this.enableVol=o.storage.get("enableVol"),this.filters={genre:{type:n.FilterTypes.Picker,label:"Genre",value:"",options:[]}}}return e.prototype.popularNovels=function(){},e}();exports.default=new u;"#;
+
+    #[tokio::test]
+    async fn a_catastrophic_regex_does_not_stall_the_install() {
+        let code = r#"/(a+)+$/.test("a".repeat(40) + "!"); exports.default = { id: "x" };"#;
+        let result = read_plugin_info_within(code.to_string(), Duration::from_millis(500)).await;
+        assert!(result.unwrap_err().to_string().contains("too long"));
+    }
 
     #[tokio::test]
     async fn reads_metadata_without_running_libraries() {
