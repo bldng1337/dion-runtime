@@ -172,7 +172,14 @@ impl LnReaderAdapter {
                 .find(|plugin| plugin.url == source_url)
                 .map(|plugin| (plugin.clone(), index.url.clone()))
         });
+        // A plugin installed from a local file is the user's own build; tying
+        // it to a listing by id would let the next update replace it with the
+        // repository's.
+        let local = path_from_file_url(source_url).is_some();
         by_url.or_else(|| {
+            if local {
+                return None;
+            }
             repos.values().find_map(|index| {
                 index
                     .plugins
