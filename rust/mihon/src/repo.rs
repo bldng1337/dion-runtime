@@ -63,11 +63,17 @@ const MAX_STORE_REDIRECTS: usize = 10;
 /// are passed through; the fetch flow sniffs the actual payload format.
 pub(crate) fn normalize_index_url(url: &str) -> String {
     const INDEX_SUFFIXES: [&str; 3] = [".json", ".pb", ".pb.gz"];
-    if INDEX_SUFFIXES.iter().any(|s| url.ends_with(s)) {
-        url.to_string()
-    } else {
-        format!("{}/index.min.json", url.trim_end_matches('/'))
+    // The suffix check and the appended file name go on the path, so a
+    // query string (`?ref=…`) stays at the end.
+    let Ok(mut parsed) = reqwest::Url::parse(url) else {
+        return url.to_string();
+    };
+    if INDEX_SUFFIXES.iter().any(|s| parsed.path().ends_with(s)) {
+        return url.to_string();
     }
+    let path = format!("{}/index.min.json", parsed.path().trim_end_matches('/'));
+    parsed.set_path(&path);
+    parsed.to_string()
 }
 
 /// Return the directory portion of an index URL — everything before the final
@@ -75,9 +81,12 @@ pub(crate) fn normalize_index_url(url: &str) -> String {
 /// `index.min.json`) and to build `apk/` and `icon/` download URLs for
 /// legacy repos.
 pub fn repo_base_url(index_url: &str) -> String {
-    match index_url.rfind('/') {
-        Some(pos) => index_url[..pos].to_string(),
-        None => index_url.to_string(),
+    let path = index_url
+        .find(['?', '#'])
+        .map_or(index_url, |end| &index_url[..end]);
+    match path.rfind('/') {
+        Some(pos) => path[..pos].to_string(),
+        None => path.to_string(),
     }
 }
 
@@ -970,6 +979,21 @@ mod tests {
             let url = format!("{base}{suffix}");
             assert_eq!(normalize_index_url(&url), url);
         }
+    }
+
+    #[test]
+    fn normalize_keeps_the_query_at_the_end() {
+        assert_eq!(
+            normalize_index_url("https://example.com/repo?ref=main"),
+            "https://example.com/repo/index.min.json?ref=main"
+        );
+        let url = "https://example.com/repo/index.min.json?ref=main";
+        assert_eq!(normalize_index_url(url), url);
+        assert_eq!(repo_base_url(url), "https://example.com/repo");
+        assert_eq!(
+            repo_base_url("https://example.com/repo/index.min.json?path=a/b"),
+            "https://example.com/repo"
+        );
     }
 
     #[test]
