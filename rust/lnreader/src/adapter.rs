@@ -114,8 +114,7 @@ impl LnReaderAdapter {
         if !status.is_success() {
             bail!("Failed to fetch {url}: HTTP {status}");
         }
-        response
-            .text()
+        dion_extension::http::read_text(response, dion_extension::http::MAX_DOWNLOAD_BYTES)
             .await
             .with_context(|| format!("Failed to read {url}"))
     }

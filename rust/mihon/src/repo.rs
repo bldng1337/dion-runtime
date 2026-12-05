@@ -463,11 +463,31 @@ async fn get_bytes(url: &str) -> Result<Vec<u8>> {
     if !status.is_success() {
         bail!("Failed to fetch {url}: HTTP {status}");
     }
-    let bytes = response
-        .bytes()
+    let bytes = read_body(response, MAX_INDEX_BYTES)
         .await
         .with_context(|| format!("Failed to read body of {url}"))?;
     Ok(decompress_if_gzipped(&bytes))
+}
+
+const MAX_INDEX_BYTES: usize = 64 * 1024 * 1024;
+
+/// Reads a response body, failing once it grows past `max` bytes instead of
+/// buffering whatever the server sends.
+pub(crate) async fn read_body(mut response: reqwest::Response, max: usize) -> Result<Vec<u8>> {
+    if response
+        .content_length()
+        .is_some_and(|len| len > max as u64)
+    {
+        bail!("Response from {} exceeds {max} bytes", response.url());
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if body.len() + chunk.len() > max {
+            bail!("Response from {} exceeds {max} bytes", response.url());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
 }
 
 /// Decompress gzipped payloads, detected by magic bytes — repos like

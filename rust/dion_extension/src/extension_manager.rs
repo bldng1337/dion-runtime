@@ -386,7 +386,7 @@ impl Adapter for DionExtensionAdapter {
         match url {
             location if location.starts_with("http://") || location.starts_with("https://") => {
                 let res = self.get_uncached(location).send().await?;
-                let body = res.text().await?;
+                let body = crate::http::read_text(res, crate::http::MAX_DOWNLOAD_BYTES).await?;
                 self.install_source(body).await
             }
             location if location.starts_with("file://") => {
@@ -474,13 +474,15 @@ impl Adapter for DionExtensionAdapter {
 
     async fn get_repo(&self, url: &str) -> Result<ExtensionRepo> {
         let res = self.get_uncached(url).send().await?;
-        let res: DionRepoIndex = res.json().await?;
+        let body = crate::http::read_body(res, crate::http::MAX_DOWNLOAD_BYTES).await?;
+        let res: DionRepoIndex = serde_json::from_slice(&body)?;
         Ok(res.into_repo(url.to_string()))
     }
 
     async fn browse_repo(&self, repo: &ExtensionRepo, _page: i32) -> Result<RemoteExtensionResult> {
         let res = self.get_uncached(&repo.remote_id).send().await?;
-        let res: DionRepoIndex = res.json().await?;
+        let body = crate::http::read_body(res, crate::http::MAX_DOWNLOAD_BYTES).await?;
+        let res: DionRepoIndex = serde_json::from_slice(&body)?;
         Ok(res.into_result(repo.remote_id.clone()))
     }
 }

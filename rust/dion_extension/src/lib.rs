@@ -4,6 +4,7 @@ pub(crate) mod extension;
 mod extension_executor;
 pub mod extension_manager;
 mod filesystem;
+pub mod http;
 mod js;
 mod json;
 mod metadata;

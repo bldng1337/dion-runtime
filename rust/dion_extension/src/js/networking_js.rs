@@ -158,12 +158,13 @@ mod network {
                             })
                             .await
                             .map_err(|e| JsError::from_rust(&*e))?;
-                        let res = Response {
-                            status: response.status(),
-                            header: response.headers().clone(),
-                            url: response.url().to_string(),
-                            content: response.bytes().await.map_err(JsError::from_rust)?.to_vec(),
-                        };
+                        let status = response.status();
+                        let header = response.headers().clone();
+                        let url = response.url().to_string();
+                        let content = crate::http::read_body(response, crate::http::MAX_FETCH_BYTES)
+                            .await
+                            .map_err(|e| JsError::from_rust(&*e))?;
+                        let res = Response { status, header, url, content };
                         // The request above may have updated the cookie jar;
                         // persist it (debounced) so logins survive restarts.
                         networkcontainer.network.save_cookies_debounced();

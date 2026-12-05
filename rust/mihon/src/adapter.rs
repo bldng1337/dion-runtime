@@ -686,6 +686,7 @@ impl Adapter for MihonAdapter {
     /// On desktop, this converts the APK DEX to JAR via dex2jar.
     /// On Android, the APK is used directly — only metadata is extracted.
     async fn install(&self, url: &str) -> Result<Box<dyn Extension>> {
+        const MAX_APK_BYTES: usize = 128 * 1024 * 1024;
         // Download APK
         let apk_bytes = if let Some(path) = dion_runtime::file_url::path_from_file_url(url) {
             // Local file
@@ -703,11 +704,9 @@ impl Adapter for MihonAdapter {
             if !status.is_success() {
                 bail!("Failed to download APK: HTTP {}", status);
             }
-            response
-                .bytes()
+            crate::repo::read_body(response, MAX_APK_BYTES)
                 .await
                 .context("Failed to read APK bytes")?
-                .to_vec()
         };
 
         // Write to temp file
