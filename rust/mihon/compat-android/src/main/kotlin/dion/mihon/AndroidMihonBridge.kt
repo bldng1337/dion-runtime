@@ -292,15 +292,24 @@ object AndroidMihonBridge {
             // result (CancellationException is caught by the bridge) or hit the
             // Dart-side operation timeout — either way the 1000+ extension test
             // suite keeps making progress instead of dying on one bad source.
+            //
+            // Only extension failures are swallowed: anything on the main
+            // thread or without extension code in its stack goes to the
+            // previous handler, so app and plugin crashes still crash.
             if (!globalUncaughtHandlerInstalled) {
                 globalUncaughtHandlerInstalled = true
+                val previous = Thread.getDefaultUncaughtExceptionHandler()
                 Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-                    logger.error(throwable) {
-                        "Uncaught exception on ${thread.name} (swallowed to keep process alive)"
+                    val mainThread = android.os.Looper.getMainLooper().thread
+                    if (thread !== mainThread && involvesExtensionCode(throwable)) {
+                        logger.error(throwable) {
+                            "Uncaught extension exception on ${thread.name} (swallowed to keep process alive)"
+                        }
+                    } else if (previous != null) {
+                        previous.uncaughtException(thread, throwable)
+                    } else {
+                        logger.error(throwable) { "Uncaught exception on ${thread.name}" }
                     }
-                    // Intentionally do NOT forward to the previous handler: the
-                    // default Android handler calls Process.killProcess(), which
-                    // is exactly the process death we are preventing here.
                 }
             }
 
@@ -314,6 +323,35 @@ object AndroidMihonBridge {
             logger.error(e) { "Failed to initialize AndroidMihonBridge" }
             json.encodeToString(ErrorResult(e.message ?: "Unknown error", e.stackTraceToString()))
         }
+    }
+
+    private val extensionClassCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /**
+     * Whether a frame of [throwable] or one of its causes runs extension code:
+     * a class the app's own class loader cannot load came from an extension APK.
+     */
+    private fun involvesExtensionCode(throwable: Throwable): Boolean {
+        val appLoader = AndroidMihonBridge::class.java.classLoader ?: return false
+        val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+        var current: Throwable? = throwable
+        while (current != null && seen.add(current)) {
+            for (frame in current.stackTrace) {
+                val fromExtension = extensionClassCache.getOrPut(frame.className) {
+                    try {
+                        Class.forName(frame.className, false, appLoader)
+                        false
+                    } catch (_: ClassNotFoundException) {
+                        true
+                    } catch (_: LinkageError) {
+                        true
+                    }
+                }
+                if (fromExtension) return true
+            }
+            current = current.cause
+        }
+        return false
     }
 
     /**
@@ -698,7 +736,7 @@ object AndroidMihonBridge {
                 try {
                     // Try ChildFirstPathClassLoader first (preferred for extensions)
                     ChildFirstPathClassLoader(jarPath, null, getContext().classLoader)
-                } catch (e: LinkageError) {
+                } catch (_: LinkageError) {
                     logger.warn(e) { "ChildFirstPathClassLoader failed, falling back to PathClassLoader" }
                     // Fallback to standard PathClassLoader
                     PathClassLoader(jarPath, getContext().classLoader)
@@ -727,7 +765,7 @@ object AndroidMihonBridge {
                                 "Extension class is not a Source, SourceFactory, or AnimeSourceFactory: ${instance.javaClass}"
                             )
                         }
-                    } catch (e: LinkageError) {
+                    } catch (_: LinkageError) {
                         // Fallback to standard PathClassLoader for this class
                         logger.warn(e) { "ChildFirstPathClassLoader failed for $trimmed, trying PathClassLoader fallback" }
                         val fallBackClassLoader = PathClassLoader(jarPath, getContext().classLoader)
