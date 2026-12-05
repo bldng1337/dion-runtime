@@ -84,7 +84,12 @@ fn main() {
         .join("libs")
         .join("mihon-compat.jar");
 
-    if prebuilt_jar.exists() && is_valid_jar(&prebuilt_jar) {
+    // A JAR older than its sources would embed a bridge without the latest
+    // Kotlin edits; Gradle is run to bring it up to date instead.
+    if prebuilt_jar.exists()
+        && is_valid_jar(&prebuilt_jar)
+        && !jar_is_stale(&prebuilt_jar, &compat_dir)
+    {
         std::fs::copy(&prebuilt_jar, &output_jar)
             .expect("Failed to copy prebuilt mihon-compat.jar to OUT_DIR");
 
@@ -195,6 +200,41 @@ fn fail_build(message: &str) -> ! {
     eprintln!();
     eprintln!("error: failed to build mihon-adapter: {message}");
     std::process::exit(1);
+}
+
+/// Whether a Gradle input in `compat_dir` changed after `jar` was built.
+fn jar_is_stale(jar: &Path, compat_dir: &Path) -> bool {
+    let Ok(built) = std::fs::metadata(jar).and_then(|m| m.modified()) else {
+        return true;
+    };
+    let inputs = [
+        compat_dir.join("src"),
+        compat_dir.join("build.gradle.kts"),
+        compat_dir.join("settings.gradle.kts"),
+        compat_dir.join("gradle.properties"),
+        compat_dir
+            .join("gradle")
+            .join("wrapper")
+            .join("gradle-wrapper.properties"),
+    ];
+    inputs
+        .iter()
+        .filter_map(|input| newest_modification(input))
+        .any(|modified| modified > built)
+}
+
+/// The latest modification time of `path` or, for a directory, of any file
+/// below it.
+fn newest_modification(path: &Path) -> Option<std::time::SystemTime> {
+    let metadata = std::fs::metadata(path).ok()?;
+    if !metadata.is_dir() {
+        return metadata.modified().ok();
+    }
+    std::fs::read_dir(path)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .filter_map(|entry| newest_modification(&entry.path()))
+        .max()
 }
 
 /// Check if a file looks like a valid JAR (ZIP) file by checking magic bytes
