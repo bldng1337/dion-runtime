@@ -111,24 +111,32 @@ class ExtensionLoader(
         val jarFile = File(extensionsDir, "$fileNameBase.jar")
         val dexFile = File(extensionsDir, "$fileNameBase.dex")
         val errorFile = File(extensionsDir, "$fileNameBase-error.txt")
+        // The new JAR is built next to the installed one and only swapped in
+        // once it is complete, so a failed update keeps the working version.
+        val stagingJar = File(extensionsDir, "$fileNameBase-installing.jar")
 
         try {
+            deleteFileWithRetries(stagingJar)
+
+            // Step 1: Convert DEX to JAR using dex2jar
+            dex2jar(apkPath, stagingJar.absolutePath, dexFile.absolutePath, errorFile)
+
+            // Step 2: Extract assets from APK and add to JAR
+            extractAssetsFromApk(apkFile, stagingJar)
+
             // Close any existing ClassLoader for this JAR to release the
             // file lock. On Windows, URLClassLoader keeps the JAR file
-            // open, which would prevent dex2jar from overwriting it on
-            // reinstall (FileSystemException: being used by another process).
+            // open, which would prevent replacing it on reinstall
+            // (FileSystemException: being used by another process).
             unload(jarFile.absolutePath)
 
             // Best-effort delete of any pre-existing JAR with retries.
             // Even after ClassLoader.close(), Windows may briefly retain
             // the handle until GC runs, so we retry a few times.
             deleteFileWithRetries(jarFile)
-
-            // Step 1: Convert DEX to JAR using dex2jar
-            dex2jar(apkPath, jarFile.absolutePath, dexFile.absolutePath, errorFile)
-
-            // Step 2: Extract assets from APK and add to JAR
-            extractAssetsFromApk(apkFile, jarFile)
+            if (!stagingJar.renameTo(jarFile)) {
+                stagingJar.copyTo(jarFile, overwrite = true)
+            }
 
             logger.info { "Extension installed successfully: $packageName -> ${jarFile.absolutePath}" }
         } catch (e: Exception) {
@@ -136,6 +144,7 @@ class ExtensionLoader(
             throw e
         } finally {
             // Clean up temp files
+            stagingJar.delete()
             dexFile.delete()
             apk.close()
         }
