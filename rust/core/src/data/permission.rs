@@ -42,12 +42,13 @@ impl Permission {
                 let path = PathBuf::from(path);
                 path.starts_with(self_path) && (*self_write || self_write == write)
             }
+            // A request naming no domain is malformed; it must not pass as covered.
             (
                 Permission::Network {
                     domains: self_domain,
                 },
                 Permission::Network { domains },
-            ) => domains.iter().all(|d| self_domain.contains(d)),
+            ) => !domains.is_empty() && domains.iter().all(|d| self_domain.contains(d)),
             (Permission::ActionPopup, Permission::ActionPopup) => true,
             (Permission::ArbitraryNetwork, Permission::Network { .. }) => true,
             (Permission::ArbitraryNetwork, Permission::ArbitraryNetwork) => true,
