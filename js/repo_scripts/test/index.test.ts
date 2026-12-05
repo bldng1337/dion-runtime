@@ -134,6 +134,16 @@ test("buildIndex fails when two extensions build the same bundle", async () => {
 	).rejects.toThrow("both build same.dion.js");
 });
 
+test("buildIndex fails when an extension manifest is invalid", async () => {
+	const dir = await repoWith(
+		{ broken: { name: "broken", version: 12 } },
+		{ "pkgs/broken/.dist/broken.dion.js": "//{}broken" },
+	);
+	await expect(
+		buildIndex({ cwd: dir, extensionsDir: "pkgs", log: () => undefined }),
+	).rejects.toThrow("extension broken");
+});
+
 test("buildIndex ignores bundle names that leave the extension", async () => {
 	const dir = await repoWith(
 		{ evil: { name: "../../escape" } },

@@ -167,18 +167,26 @@ export async function buildIndex(
 					sha256,
 				};
 			} catch (e) {
-				console.error(
-					`Failed to parse package.json for extension ${extension}:`,
-					e,
+				return new Error(
+					`Failed to parse package.json for extension ${extension}: ${e instanceof Error ? e.message : e}`,
 				);
-				return undefined;
 			}
 		}),
 	);
 
+	// Leaving a broken extension out would make the publish prune its live
+	// bundle, uninstalling it for every user.
+	const failures = builtEntries.filter((entry) => entry instanceof Error);
+	if (failures.length > 0) {
+		throw new Error(failures.map((failure) => failure.message).join("\n"));
+	}
+
 	const indexData: DionRepoIndex = {
 		repo_index_version: 1,
-		content: builtEntries.filter((meta) => meta !== undefined),
+		content: builtEntries.filter(
+			(entry): entry is Exclude<typeof entry, Error> =>
+				!(entry instanceof Error),
+		),
 		...repojson,
 	};
 
