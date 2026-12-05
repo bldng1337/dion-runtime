@@ -637,10 +637,32 @@ pub struct PageTextResult {
 /// Describes and clears a pending Java exception, turning it into an error.
 /// Any further JNI call with an exception pending aborts the process on ART.
 pub(crate) fn clear_pending_exception(env: &mut jni::JNIEnv, what: &str) -> Result<()> {
-    if env.exception_check()? {
-        env.exception_describe()?;
-        env.exception_clear()?;
-        bail!("Java exception thrown while calling {what}");
+    if !env.exception_check()? {
+        return Ok(());
     }
-    Ok(())
+    let throwable = env.exception_occurred()?;
+    env.exception_describe()?;
+    env.exception_clear()?;
+    let detail = throwable_text(env, &throwable);
+    let _ = env.delete_local_ref(throwable);
+    bail!("Java exception thrown while calling {what}: {detail}")
+}
+
+/// The throwable's `toString()` (class name and message), so the error says
+/// more than that something was thrown.
+fn throwable_text(env: &mut jni::JNIEnv, throwable: &JObject) -> String {
+    let text = env
+        .call_method(throwable, "toString", "()Ljava/lang/String;", &[])
+        .and_then(|value| value.l())
+        .and_then(|value| {
+            let value = JString::from(value);
+            let text = env.get_string(&value).map(String::from);
+            let _ = env.delete_local_ref(value);
+            text
+        });
+    // toString itself may throw; nothing may stay pending.
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+    text.unwrap_or_else(|_| "no detail available".to_string())
 }
