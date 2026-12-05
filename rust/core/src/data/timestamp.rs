@@ -48,19 +48,33 @@ pub fn parse_lenient(input: &str) -> Option<DateTime<Utc>> {
 }
 
 fn parse_epoch(digits: &str) -> Option<DateTime<Utc>> {
-    let value: i64 = digits.parse().ok()?;
-    // Heuristic: >= 1e11 means milliseconds (mihon uses epoch millis; epoch
-    // seconds only crossed 1e11 in 5138).
-    let seconds = if value >= 100_000_000_000 {
-        value / 1000
-    } else {
-        value
-    };
-    Utc.timestamp_opt(seconds, 0).single()
+    epoch(digits.parse().ok()?)
 }
 
-fn epoch_millis(millis: i64) -> Option<DateTime<Utc>> {
-    Utc.timestamp_millis_opt(millis).single()
+/// Magnitudes from here on are milliseconds (mihon uses epoch millis; epoch
+/// seconds only cross 1e11 in the year 5138). Numbers and digit strings go
+/// through the same rule.
+const EPOCH_MILLIS_FROM: i64 = 100_000_000_000;
+
+fn epoch(value: i64) -> Option<DateTime<Utc>> {
+    if value.unsigned_abs() >= EPOCH_MILLIS_FROM as u64 {
+        Utc.timestamp_millis_opt(value).single()
+    } else {
+        Utc.timestamp_opt(value, 0).single()
+    }
+}
+
+fn epoch_f64(value: f64) -> Option<DateTime<Utc>> {
+    if !value.is_finite() {
+        return None;
+    }
+    // Fractional epoch seconds (`Date.now() / 1000`) keep their milliseconds.
+    let millis = if value.abs() >= EPOCH_MILLIS_FROM as f64 {
+        value
+    } else {
+        value * 1000.0
+    };
+    Utc.timestamp_millis_opt(millis as i64).single()
 }
 
 /// Serializes as ISO-8601 with a `Z` suffix (`2024-01-02T03:04:05.678Z`).
@@ -92,24 +106,23 @@ pub mod ts {
 
             fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
                 parse_lenient(value)
-                    .or_else(|| value.trim().parse::<i64>().ok().and_then(epoch_millis))
+                    .or_else(|| value.trim().parse::<i64>().ok().and_then(epoch))
                     .ok_or_else(|| E::custom(format!("invalid timestamp: {value:?}")))
             }
 
             fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Self::Value, E> {
-                epoch_millis(value)
-                    .ok_or_else(|| E::custom(format!("invalid epoch timestamp: {value}")))
+                epoch(value).ok_or_else(|| E::custom(format!("invalid epoch timestamp: {value}")))
             }
 
             fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Self::Value, E> {
                 i64::try_from(value)
                     .ok()
-                    .and_then(epoch_millis)
+                    .and_then(epoch)
                     .ok_or_else(|| E::custom(format!("invalid epoch timestamp: {value}")))
             }
 
             fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<Self::Value, E> {
-                epoch_millis(value as i64)
+                epoch_f64(value)
                     .ok_or_else(|| E::custom(format!("invalid epoch timestamp: {value}")))
             }
         }
@@ -202,6 +215,27 @@ mod tests {
         assert_eq!(parse_lenient("1704164645"), Some(expected));
         assert_eq!(parse_lenient("1704164645000"), Some(expected));
         assert!(parse_lenient("0").is_some());
+    }
+
+    #[test]
+    fn numbers_follow_the_same_epoch_rule_as_digit_strings() {
+        #[derive(serde::Deserialize)]
+        struct Sample {
+            #[serde(with = "super::ts")]
+            at: DateTime<Utc>,
+        }
+        let at = |value: serde_json::Value| {
+            serde_json::from_value::<Sample>(serde_json::json!({ "at": value }))
+                .unwrap()
+                .at
+        };
+        let expected = Utc.with_ymd_and_hms(2024, 1, 2, 3, 4, 5).unwrap();
+        assert_eq!(at(serde_json::json!(1704164645)), expected);
+        assert_eq!(at(serde_json::json!(1704164645000i64)), expected);
+        assert_eq!(
+            at(serde_json::json!(1704164645.5)),
+            expected + chrono::Duration::milliseconds(500)
+        );
     }
 
     #[test]
