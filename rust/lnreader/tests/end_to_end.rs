@@ -572,6 +572,32 @@ async fn installs_a_plugin_from_a_file_without_a_repository() {
 }
 
 #[tokio::test]
+async fn plugins_mapping_to_one_extension_do_not_replace_each_other() {
+    let fixture = Fixture::new("collide").await;
+    let plugin = PLUGIN.replace("SITE/", "https://novels.example/");
+    let first = fixture.dir.join("first.js");
+    std::fs::write(&first, plugin.replace("\"testplugin\"", "\"test/plugin\"")).unwrap();
+    let second = fixture.dir.join("second.js");
+    std::fs::write(&second, plugin.replace("\"testplugin\"", "\"test_plugin\"")).unwrap();
+    let adapter = fixture.adapter().await;
+    adapter
+        .install(&format!("file://{}", first.display()))
+        .await
+        .unwrap();
+
+    assert!(
+        adapter
+            .install(&format!("file://{}", second.display()))
+            .await
+            .is_err()
+    );
+    let installed = adapter.get_extensions().await.unwrap();
+    assert_eq!(installed.len(), 1);
+    let desc = installed[0].get_data().read().await.data.desc.clone();
+    assert_eq!(desc.as_deref(), Some("LNReader plugin test/plugin"));
+}
+
+#[tokio::test]
 async fn broken_plugins_are_not_installed() {
     let fixture = Fixture::new("broken").await;
     let file = fixture.dir.join("broken.js");

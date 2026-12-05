@@ -152,6 +152,14 @@ pub struct PluginPackage {
     pub code: String,
 }
 
+const DESC_PREFIX: &str = "LNReader plugin ";
+
+/// The LNReader plugin id an installed extension was made from, read back
+/// from the description its metadata carries.
+pub fn plugin_id_from_desc(desc: &str) -> Option<&str> {
+    desc.strip_prefix(DESC_PREFIX)
+}
+
 impl PluginPackage {
     pub fn extension_id(&self) -> String {
         extension_id(&self.info.id)
@@ -190,7 +198,7 @@ impl PluginPackage {
             name: display_name(&name),
             url: site.clone(),
             icon,
-            desc: Some(format!("LNReader plugin {}", self.info.id)),
+            desc: Some(format!("{DESC_PREFIX}{}", self.info.id)),
             authors: Vec::new(),
             tags: vec!["lnreader".to_string()],
             lang: self.language().into_iter().collect(),

@@ -300,6 +300,24 @@ impl DionExtensionAdapter {
         self.commit_install(staged, path.join(format!("{}.dion.js", manifest.id)))
             .await
     }
+
+    /// The manifest of the extension stored under `id`, if any. Lookups
+    /// follow the file system, so on Windows an id differing only in case
+    /// finds the same file an install would overwrite.
+    pub async fn installed_manifest(&self, id: &str) -> Result<Option<ExtensionData>> {
+        validate_id(id)?;
+        let path = PathBuf::from(
+            self.client
+                .get_path()
+                .await
+                .context("Failed to get Extension Path")?,
+        )
+        .join(format!("{id}.dion.js"));
+        if !fs::try_exists(&path).await.unwrap_or(false) {
+            return Ok(None);
+        }
+        peek_manifest(path).await.map(Some)
+    }
 }
 
 const SHA256_FRAGMENT: &str = "sha256=";

@@ -16,7 +16,9 @@ use dion_runtime::{
 };
 use tokio::sync::RwLock;
 
-use crate::plugin::{HOST_MODULE, PluginPackage, SHIM_SOURCE, read_plugin_info};
+use crate::plugin::{
+    HOST_MODULE, PluginPackage, SHIM_SOURCE, plugin_id_from_desc, read_plugin_info,
+};
 use crate::repo::RepoIndex;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -219,6 +221,25 @@ impl Adapter for LnReaderAdapter {
 
     async fn install(&self, url: &str) -> Result<Box<dyn Extension>> {
         let package = self.package(url).await?;
+        // Distinct plugin ids can map to one extension id ("a/b" and "a_b",
+        // or case on Windows); installing would silently replace the other.
+        let installed = self
+            .runtime
+            .installed_manifest(&package.extension_id())
+            .await
+            .ok()
+            .flatten();
+        if let Some(other) = installed
+            .as_ref()
+            .and_then(|data| data.desc.as_deref())
+            .and_then(plugin_id_from_desc)
+            && other != package.info.id
+        {
+            bail!(
+                "LNReader plugin {} cannot be installed next to plugin {other}: both map to the same extension",
+                package.info.id
+            );
+        }
         self.runtime
             .install_source(package.extension_source()?)
             .await
