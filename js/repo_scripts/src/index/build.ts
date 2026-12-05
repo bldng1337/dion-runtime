@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { copyFile, exists, mkdir, readdir, rm, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
 	type DionRepoIndex,
 	valibot as vs,
@@ -67,13 +67,24 @@ async function resolveBundleFilename(
 			? [bundleFileName(pkgName), `${pkgName}.dion.js`, `${dirName}.dion.js`]
 			: [`${dirName}.dion.js`];
 
-	for (const filename of candidates) {
+	for (const filename of candidates.filter(isPlainFileName)) {
 		const src = join(extDir, ".dist", filename);
 		if (await exists(src)) {
 			return { src, filename };
 		}
 	}
 	return undefined;
+}
+
+/** A name that stays inside the directory it is joined to. */
+function isPlainFileName(name: string): boolean {
+	return !/[\\/]/.test(name) && !name.includes("..");
+}
+
+/** Whether `path` is `dir` or lies below it. */
+function isWithin(path: string, dir: string): boolean {
+	const rel = relative(dir, path);
+	return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 export async function buildIndex(
@@ -88,8 +99,15 @@ export async function buildIndex(
 	const repoPkgPath = resolve(cwd, options.repoPackage ?? DEFAULT_REPO_PACKAGE);
 	const log = options.log ?? ((msg: string) => console.log(msg));
 
-	await rm(outDir, { recursive: true, force: true });
-	await mkdir(outDir, { recursive: true });
+	// The output directory is wiped, so it must not hold anything the build
+	// reads from.
+	for (const input of [cwd, extensionsRoot, repoPkgPath]) {
+		if (isWithin(input, outDir)) {
+			throw new Error(
+				`Output directory ${outDir} contains ${input}; choose a separate --out`,
+			);
+		}
+	}
 
 	const extensions = await listExtensionDirs(extensionsRoot);
 
@@ -98,16 +116,39 @@ export async function buildIndex(
 		await file(repoPkgPath).json(),
 	);
 
+	const bundles = (
+		await Promise.all(
+			extensions.map(async (extension) => {
+				const extDir = join(extensionsRoot, extension);
+				const found = await resolveBundleFilename(extDir, extension);
+				if (!found) {
+					console.warn(
+						`Built bundle does not exist for extension "${extension}", skipping.`,
+					);
+					return undefined;
+				}
+				return { extension, extDir, ...found };
+			}),
+		)
+	).filter((bundle) => bundle !== undefined);
+
+	const owners = new Map<string, string>();
+	for (const { extension, filename } of bundles) {
+		const other = owners.get(filename);
+		if (other !== undefined) {
+			throw new Error(
+				`Extensions "${other}" and "${extension}" both build ${filename}; rename one of them`,
+			);
+		}
+		owners.set(filename, extension);
+	}
+
+	await rm(outDir, { recursive: true, force: true });
+	await mkdir(outDir, { recursive: true });
+
 	const builtEntries = await Promise.all(
-		extensions.map(async (extension) => {
-			const extDir = join(extensionsRoot, extension);
-			const found = await resolveBundleFilename(extDir, extension);
-			if (!found) {
-				console.warn(
-					`Built bundle does not exist for extension "${extension}", skipping.`,
-				);
-				return undefined;
-			}
+		bundles.map(async (found) => {
+			const { extension, extDir } = found;
 			const dest = join(outDir, found.filename);
 			log(`Copying ${found.src} to ${dest}`);
 			await copyFile(found.src, dest);

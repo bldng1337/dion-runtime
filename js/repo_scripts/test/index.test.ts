@@ -90,6 +90,76 @@ test("buildIndex copies built bundles and writes index.repo.json", async () => {
 	expect(written.content.length).toBe(2);
 });
 
+async function repoWith(
+	extensions: Record<string, Record<string, unknown>>,
+	bundles: Record<string, string>,
+): Promise<string> {
+	const dir = await mkdtemp(join(tmpdir(), "dion-index-"));
+	await writeFile(
+		join(dir, "package.json"),
+		JSON.stringify({
+			name: "Test Repo",
+			url: "https://example.com/repo",
+			description: "Test extensions",
+			icon: "https://example.com/icon.png",
+		}),
+	);
+	for (const [name, pkg] of Object.entries(extensions)) {
+		await mkdir(join(dir, "pkgs", name, ".dist"), { recursive: true });
+		await writeFile(
+			join(dir, "pkgs", name, "package.json"),
+			JSON.stringify(extPackageJson(pkg)),
+		);
+	}
+	for (const [path, content] of Object.entries(bundles)) {
+		await mkdir(join(dir, path, ".."), { recursive: true });
+		await writeFile(join(dir, path), content);
+	}
+	return dir;
+}
+
+test("buildIndex fails when two extensions build the same bundle", async () => {
+	const dir = await repoWith(
+		{
+			one: { name: "same" },
+			two: { id: "00000000-0000-0000-0000-000000000001", name: "same" },
+		},
+		{
+			"pkgs/one/.dist/same.dion.js": "//{}one",
+			"pkgs/two/.dist/same.dion.js": "//{}two",
+		},
+	);
+	await expect(
+		buildIndex({ cwd: dir, extensionsDir: "pkgs", log: () => undefined }),
+	).rejects.toThrow("both build same.dion.js");
+});
+
+test("buildIndex ignores bundle names that leave the extension", async () => {
+	const dir = await repoWith(
+		{ evil: { name: "../../escape" } },
+		{ "escape.dion.js": "//{}outside" },
+	);
+	const index = await buildIndex({
+		cwd: dir,
+		extensionsDir: "pkgs",
+		log: () => undefined,
+	});
+	expect(index.content ?? []).toEqual([]);
+});
+
+test("buildIndex refuses an output directory that holds its inputs", async () => {
+	const dir = await repoWith(
+		{ alpha: {} },
+		{ "pkgs/alpha/.dist/alpha.dion.js": "//{}alpha" },
+	);
+	await expect(
+		buildIndex({ cwd: dir, extensionsDir: "pkgs", out: "." }),
+	).rejects.toThrow("choose a separate --out");
+	expect(await readdir(join(dir, "pkgs/alpha/.dist"))).toEqual([
+		"alpha.dion.js",
+	]);
+});
+
 test("dion-build-index parseArgs parses flags", () => {
 	expect(
 		parseArgs([
