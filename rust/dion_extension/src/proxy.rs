@@ -321,7 +321,7 @@ pub(crate) struct Proxy {
 fn new_proxy_token() -> String {
     let mut bytes = [0u8; 16];
     if let Err(err) = getrandom::fill(&mut bytes) {
-        // Without OS randomness there is no secret
+        // Without OS randomness there is no secret, and an empty token makes the proxy refuse every request.
         warn!("Failed to generate proxy token: {err}");
         return String::new();
     }
@@ -342,7 +342,7 @@ fn plain_response(status: StatusCode, body: &'static str) -> Response<ProxyBody>
 
 fn strip_token<'a>(path: &'a str, token: &str) -> Option<&'a str> {
     if token.is_empty() {
-        return Some(path);
+        return None;
     }
     let rest = path.strip_prefix('/')?.strip_prefix(token)?;
     rest.starts_with('/').then_some(rest)
@@ -749,7 +749,7 @@ pub fn resolve_proxy_url(url: &str) -> Option<String> {
     }
     let (addr, token) = route_for(id)?;
     if token.is_empty() {
-        return Some(format!("http://{addr}/{path}"));
+        return None;
     }
     Some(format!("http://{addr}/{token}/{path}"))
 }
@@ -814,7 +814,7 @@ mod tests {
         );
         assert_eq!(strip_token("/extproxy/a/b", "tok"), None);
         assert_eq!(strip_token("/tokx/extproxy/a", "tok"), None);
-        assert_eq!(strip_token("/extproxy/a", ""), Some("/extproxy/a"));
+        assert_eq!(strip_token("/extproxy/a", ""), None);
 
         let addr: SocketAddr = "127.0.0.1:4321".parse().unwrap();
         assert!(is_loopback_host(Some("127.0.0.1:4321"), Some(addr)));
