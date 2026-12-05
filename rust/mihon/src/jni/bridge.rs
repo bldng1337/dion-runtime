@@ -550,7 +550,13 @@ impl MihonBridge {
             }
         }
 
-        serde_json::from_str(json).context(format!("Failed to parse JSON response: {}", json))
+        serde_json::from_str(json).with_context(|| {
+            format!(
+                "Failed to parse JSON response ({} bytes): {}",
+                json.len(),
+                payload_excerpt(json)
+            )
+        })
     }
 
     fn check_success(&self, json: &str) -> Result<()> {
@@ -665,4 +671,18 @@ fn throwable_text(env: &mut jni::JNIEnv, throwable: &JObject) -> String {
         let _ = env.exception_clear();
     }
     text.unwrap_or_else(|_| "no detail available".to_string())
+}
+
+/// Caps how much of a bridge payload an error quotes; a page list or a
+/// search result can be megabytes.
+fn payload_excerpt(json: &str) -> &str {
+    const MAX: usize = 500;
+    if json.len() <= MAX {
+        return json;
+    }
+    let mut end = MAX;
+    while !json.is_char_boundary(end) {
+        end -= 1;
+    }
+    &json[..end]
 }
