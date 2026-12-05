@@ -764,6 +764,17 @@ fn register_endpoint(addr: SocketAddr, token: String) {
     }
 }
 
+impl Drop for Proxy {
+    fn drop(&mut self) {
+        let Some(addr) = self.addr else {
+            return;
+        };
+        if let Ok(mut endpoints) = ENDPOINTS.write() {
+            endpoints.retain(|(endpoint, _)| *endpoint != addr);
+        }
+    }
+}
+
 fn register_route(id: String, addr: SocketAddr, token: String, owner: Weak<ProxyExtensionRef>) {
     let Ok(mut routes) = ROUTES.write() else {
         return;
