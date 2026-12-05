@@ -382,6 +382,12 @@ export async function assertValidSource(source: Source) {
 
 async function assertValidParagraph(paragraph: Paragraph) {
 	switch (paragraph.type) {
+		case "Mixed":
+			// Every mixed content kind is also a paragraph kind.
+			for (const content of sample(paragraph.content, 5)) {
+				await assertValidParagraph(content);
+			}
+			break;
 		case "CustomUI":
 			await assertValidUI(paragraph.ui);
 			break;
