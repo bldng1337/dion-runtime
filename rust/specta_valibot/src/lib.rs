@@ -125,7 +125,7 @@ fn datatype_inner(ctx: ExportContext, typ: &DataType) -> Result<String, Error> {
             LiteralType::f32(v) => format!("v.literal({})", v),
             LiteralType::f64(v) => format!("v.literal({})", v),
             LiteralType::bool(v) => format!("v.literal({})", v),
-            LiteralType::String(v) => format!("v.literal(\"{}\")", v),
+            LiteralType::String(v) => format!("v.literal({})", js_string(v)),
             LiteralType::None => "v.null()".to_string(),
         },
         DataType::Nullable(def) => {
@@ -236,8 +236,11 @@ fn object_datatype(
             if let Some(tag) = tag {
                 let type_name =
                     name.ok_or_else(|| Error::UnableToTagUnnamedType(ctx.path.clone()))?;
-                unflattened_fields
-                    .push(format!("{}: v.literal(\"{type_name}\")", sanitise_key(tag)));
+                unflattened_fields.push(format!(
+                    "{}: v.literal({})",
+                    sanitise_key(tag),
+                    js_string(&type_name)
+                ));
             }
 
             let mut result = if unflattened_fields.is_empty() {
@@ -279,7 +282,7 @@ fn enum_datatype(
             {
                 let variants_str = variants
                     .iter()
-                    .map(|(name, _)| format!("\"{}\"", name))
+                    .map(|(name, _)| js_string(name))
                     .collect::<Vec<_>>()
                     .join(", ");
                 return Ok(format!("v.picklist([{}])", variants_str));
@@ -289,7 +292,7 @@ fn enum_datatype(
                 .iter()
                 .map(|(variant_name, variant)| {
                     let ctx = ctx.with_path(variant_name);
-                    let sanitised_name = format!("\"{}\"", variant_name);
+                    let sanitised_name = js_string(variant_name);
 
                     Ok(match (repr, variant) {
                         (EnumRepr::Internal { tag }, EnumVariant::Unit) => {
@@ -370,11 +373,13 @@ fn enum_datatype(
 
                 match repr {
                     EnumRepr::Internal { tag } if all_objects => Ok(format!(
-                        "v.variant(\"{tag}\", [{}])",
+                        "v.variant({}, [{}])",
+                        js_string(tag),
                         variant_schemas.join(", ")
                     )),
                     EnumRepr::Adjacent { tag, .. } if all_objects => Ok(format!(
-                        "v.variant(\"{tag}\", [{}])",
+                        "v.variant({}, [{}])",
+                        js_string(tag),
                         variant_schemas.join(", ")
                     )),
                     _ => Ok(format!("v.union([{}])", variant_schemas.join(", "))),
@@ -402,6 +407,27 @@ fn enum_datatype(
     }
 }
 
+/// A double-quoted JavaScript string literal for `value`.
+fn js_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for c in value.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() || c == '\u{2028}' || c == '\u{2029}' => {
+                out.push_str(&format!("\\u{{{:x}}}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 fn sanitise_key(field_name: &str) -> String {
     let valid = field_name
         .chars()
@@ -413,8 +439,29 @@ fn sanitise_key(field_name: &str) -> String {
             .unwrap_or(true);
 
     if !valid {
-        format!(r#""{field_name}""#)
+        js_string(field_name)
     } else {
         field_name.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use specta::datatype::LiteralType;
+
+    #[test]
+    fn string_literals_are_escaped() {
+        let typ = DataType::Literal(LiteralType::String("say \"hi\"\\\n".into()));
+        assert_eq!(
+            datatype(&Config::new(), &typ).unwrap(),
+            r#"v.literal("say \"hi\"\\\n")"#
+        );
+    }
+
+    #[test]
+    fn quoted_keys_are_escaped() {
+        assert_eq!(sanitise_key("a\"b"), r#""a\"b""#);
+        assert_eq!(sanitise_key("plain"), "plain");
     }
 }
