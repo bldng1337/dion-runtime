@@ -9,19 +9,23 @@ use anyhow::{anyhow, bail, Result};
 #[derive(Debug, Clone)]
 pub struct SettingStore {
     extension_setting: HashMap<String, Setting>,
+    /// Whether the persisted settings were read. Until they are, saving would
+    /// replace them with defaults, so it is skipped.
+    loaded: bool,
 }
 
 impl SettingStore {
     pub async fn new(client: &dyn ExtensionClient) -> Self {
         let mut ret = SettingStore {
             extension_setting: Default::default(),
+            loaded: false,
         };
-        // A failed load must not abort startup: the extension stays usable and
-        // the persisted state is kept for a later successful load. Starting
-        // empty here means the next save overwrites persisted settings, but
-        // failing would leave the user without a working extension AND without
-        // their data.
-        let _ = ret.load_state(client).await;
+        // A failed load must not abort startup: the extension stays usable,
+        // and the persisted state is left untouched for a later launch.
+        match ret.load_state(client).await {
+            Ok(()) => ret.loaded = true,
+            Err(err) => log::warn!("Failed to load stored settings: {err:?}"),
+        }
         ret
     }
 
@@ -34,6 +38,10 @@ impl SettingStore {
     }
 
     pub async fn save_state(&self, client: &dyn ExtensionClient) -> Result<()> {
+        if !self.loaded {
+            log::warn!("Not saving settings: the stored ones could not be loaded");
+            return Ok(());
+        }
         client
             .store_data(
                 "extension_settings",
