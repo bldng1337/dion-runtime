@@ -360,8 +360,14 @@ export class Slider extends UI<number> {
 	max: number;
 	step: number;
 
+	/** `step` is a whole number of units: the runtime stores it as an integer. */
 	constructor(min: number, max: number, step: number) {
 		super();
+		if (!Number.isInteger(step) || step <= 0) {
+			throw new Error(
+				`Slider step must be a positive whole number, got ${step}`,
+			);
+		}
 		this.min = min;
 		this.max = max;
 		this.step = step;
