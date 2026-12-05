@@ -54,7 +54,8 @@ export class SettingStore {
 	settings: Record<string, Setting>;
 	touched: string[]; //Check if settings is touched to prevent zombie settings
 	constructor(settings: Record<string, Setting>) {
-		this.settings = settings;
+		// Without a prototype, ids such as "constructor" or "__proto__" are plain keys.
+		this.settings = Object.assign(Object.create(null), settings);
 		this.touched = [];
 	}
 	getOrDefine<T extends Settingvalues>({
@@ -151,7 +152,7 @@ export class SettingStore {
 	}
 
 	toMap(): Record<string, Setting> {
-		const map: Record<string, Setting> = {};
+		const map: Record<string, Setting> = Object.create(null);
 		for (const key of this.touched) {
 			assertDefined(
 				this.settings[key],

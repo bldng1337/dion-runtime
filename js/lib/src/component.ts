@@ -41,7 +41,8 @@ export class Component<
 	 * response arrives.
 	 */
 	build(inputs: InputsFor<S>, child: CustomUI = Spinner()): CustomUI {
-		const statics: Record<string, unknown> = {};
+		// Without a prototype, a "__proto__" input is a plain key.
+		const statics: Record<string, unknown> = Object.create(null);
 		const subscriptions: WireSubscription[] = [];
 		for (const [k, v] of Object.entries(inputs)) {
 			if (v instanceof Signal || isSubRef(v)) {
