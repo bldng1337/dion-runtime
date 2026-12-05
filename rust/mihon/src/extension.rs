@@ -290,17 +290,35 @@ impl Extension for MihonExtension {
             let bridge = self.bridge.clone();
             let source_id = self.source_id;
             let res = tokio::task::spawn_blocking(move || {
-                let filters = bridge.get_filter_list(source_id).unwrap_or_default();
-                let preferences = bridge.get_preference_list(source_id).unwrap_or_default();
-                (filters, preferences)
+                (
+                    bridge.get_filter_list(source_id),
+                    bridge.get_preference_list(source_id),
+                )
             })
             .await
             .context("Bridge call task panicked")?;
             res
         };
 
-        *self.search_definitions.write().await =
-            filters.iter().filter_map(filter_to_setting).collect();
+        // A failed fetch keeps the definitions from before instead of
+        // wiping them.
+        match filters {
+            Ok(filters) => {
+                *self.search_definitions.write().await =
+                    filters.iter().filter_map(filter_to_setting).collect();
+            }
+            Err(e) => log::warn!(
+                "Failed to load the filters of source {}: {e:#}",
+                self.source_id
+            ),
+        }
+        let preferences = preferences.unwrap_or_else(|e| {
+            log::warn!(
+                "Failed to load the preferences of source {}: {e:#}",
+                self.source_id
+            );
+            Vec::new()
+        });
         {
             let mut store = self.store.write().await;
             for pref in preferences {
