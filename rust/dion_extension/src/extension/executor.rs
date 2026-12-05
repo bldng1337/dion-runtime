@@ -8,7 +8,7 @@ use crate::extension_manager::HostModule;
 use crate::js;
 use crate::proxy::{ProxyResult, request_to_value};
 use crate::utils::{
-    MapJsResult, Queue, ReadOnlyUserContextContainer, VirtualModuleLoader, await_promise,
+    AbortOnDrop, MapJsResult, Queue, ReadOnlyUserContextContainer, VirtualModuleLoader,
     await_promise_cancellable,
 };
 use anyhow::{Context as ErrorContext, Result, anyhow};
@@ -35,6 +35,24 @@ use tokio::sync::oneshot::Sender;
 use tokio_util::sync::CancellationToken;
 
 const MAX_LOOP_ITERATIONS: u64 = 500_000_000;
+
+/// Calls the host makes without a caller-supplied token would otherwise wait
+/// forever on a promise that never settles while a timer keeps the loop alive,
+/// blocking every later task of the extension.
+const LOAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+const PROXY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+fn timeout_token(
+    after: std::time::Duration,
+) -> (CancellationToken, AbortOnDrop<tokio::task::JoinHandle<()>>) {
+    let token = CancellationToken::new();
+    let cancel = token.clone();
+    let timer = tokio::spawn(async move {
+        tokio::time::sleep(after).await;
+        cancel.cancel();
+    });
+    (token, AbortOnDrop::new(timer))
+}
 #[derive(Debug)]
 pub(crate) enum Task {
     Validate {
@@ -307,8 +325,9 @@ impl JSExecutor<Task> for ExtensionExecutor {
             .map_anyhow_ctx(&mut ctx)
             .context("Failed parsing Extension Source Code")?;
         loader.insert("extension".to_string(), module.clone());
+        let (token, _timer) = timeout_token(LOAD_TIMEOUT);
         let promise = module.load_link_evaluate(&mut ctx);
-        await_promise(promise, &mut ctx)
+        await_promise_cancellable(promise, &mut ctx, Some(&token))
             .await
             .map_anyhow_ctx(&mut ctx)
             .context("Failed evaluating Extension Source")?;
@@ -343,7 +362,7 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 .context("Failed to call load")?;
 
             if let Some(promise) = val.as_promise() {
-                await_promise(promise, &mut ctx)
+                await_promise_cancellable(promise, &mut ctx, Some(&token))
                     .await
                     .map_anyhow_ctx(&mut ctx)
                     .context("Extension failed loading")?;
@@ -383,7 +402,8 @@ impl JSExecutor<Task> for ExtensionExecutor {
                     )
                     .map_anyhow_ctx(context)
                     .context("Failed to convert Request to js")?];
-                    let val = Self::exec_value(context, "handleProxy", vals, None)
+                    let (token, _timer) = timeout_token(PROXY_TIMEOUT);
+                    let val = Self::exec_value(context, "handleProxy", vals, Some(token))
                         .await
                         .context("Failed to call handleProxy")?;
                     let val: ProxyResult = proxy_result_from_value(val, context)
