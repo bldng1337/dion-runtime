@@ -610,10 +610,14 @@ impl Extension for MihonExtension {
 /// 1. Plain text → used directly as query, no filters
 /// 2. JSON object → `{"query": "text", "filters": [...]}` or `{"query": "text"}`
 /// 3. JSON array  → `[{"type":"Text","name":"...","state":"..."}]` → no query, filters passed through
+///
+/// Text that only starts like JSON (a title such as "[Oshi no Ko]") is a
+/// plain query.
 fn parse_filter_string(filter: &str) -> (String, String) {
-    if filter.starts_with('{') {
-        // Structured JSON object with optional query + filters
-        if let Ok(obj) = serde_json::from_str::<serde_json::Value>(filter) {
+    match serde_json::from_str::<serde_json::Value>(filter) {
+        Ok(serde_json::Value::Object(obj))
+            if obj.contains_key("query") || obj.contains_key("filters") =>
+        {
             let query = obj
                 .get("query")
                 .and_then(|v| v.as_str())
@@ -625,9 +629,9 @@ fn parse_filter_string(filter: &str) -> (String, String) {
                 .unwrap_or_default();
             return (query, filters);
         }
-    } else if filter.starts_with('[') {
         // Bare JSON array of FilterDto — no query, filters as-is
-        return (String::new(), filter.to_string());
+        Ok(serde_json::Value::Array(_)) => return (String::new(), filter.to_string()),
+        _ => {}
     }
 
     // Plain text → query only
@@ -905,6 +909,25 @@ fn setting_value_to_filter_state(value: &SettingValue) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn titles_that_look_like_json_stay_queries() {
+        for title in ["[Oshi no Ko]", "{Re:Zero}", "[1] start"] {
+            assert_eq!(
+                parse_filter_string(title),
+                (title.to_string(), String::new())
+            );
+        }
+        assert_eq!(
+            parse_filter_string(r#"{"query":"a","filters":[]}"#),
+            ("a".to_string(), "[]".to_string())
+        );
+        let filters = r#"[{"type":"Text","name":"n","state":"s"}]"#;
+        assert_eq!(
+            parse_filter_string(filters),
+            (String::new(), filters.to_string())
+        );
+    }
 
     fn dto(filter_type: &str, name: &str, state: &str) -> FilterDto {
         FilterDto {
