@@ -536,7 +536,10 @@ impl Adapter for MihonAdapter {
             // restart (their APK lives outside our storage and cannot be
             // deleted).
             let hidden = Self::load_hidden_packages(&self.base_path).await;
-            match self.bridge.get_installed_extensions() {
+            match self
+                .blocking_bridge(|bridge| bridge.get_installed_extensions())
+                .await
+            {
                 Ok(installed) => {
                     log::info!("Found {} system-installed extension(s)", installed.len());
                     for ext in installed {
@@ -603,7 +606,14 @@ impl Adapter for MihonAdapter {
                             {
                                 // On Android, the file is an APK — parse its
                                 // AndroidManifest.xml to recover package, class, etc.
-                                match crate::apk::MihonExtensionMetadata::from_apk(&path) {
+                                let apk = path.clone();
+                                let parsed = tokio::task::spawn_blocking(move || {
+                                    crate::apk::MihonExtensionMetadata::from_apk(&apk)
+                                })
+                                .await
+                                .map_err(anyhow::Error::from)
+                                .and_then(|result| result);
+                                match parsed {
                                     Ok(native_meta) => {
                                         log::info!("Recovered metadata from APK for {:?}", path);
                                         // Auto-save sidecar so we don't have to re-parse next time
@@ -870,7 +880,10 @@ impl Adapter for MihonAdapter {
         if let Some(source_id_str) = ext_id.strip_prefix("mihon:") {
             if let Ok(source_id) = source_id_str.parse::<i64>() {
                 // Unload the specific source from JVM
-                if let Err(e) = self.bridge.unload_source(source_id) {
+                if let Err(e) = self
+                    .blocking_bridge(move |bridge| bridge.unload_source(source_id))
+                    .await
+                {
                     log::warn!("Failed to unload source from JVM: {:?}", e);
                 }
             }
@@ -909,9 +922,10 @@ impl Adapter for MihonAdapter {
         // Delete the JAR/APK and its metadata sidecar
         if let Some(jar_path) = jar_path {
             // Unload the entire extension (all sources from the same JAR/APK)
+            let jar_str = jar_path.to_str().unwrap_or_default().to_string();
             if let Err(e) = self
-                .bridge
-                .unload_extension(jar_path.to_str().unwrap_or_default())
+                .blocking_bridge(move |bridge| bridge.unload_extension(&jar_str))
+                .await
             {
                 log::warn!("Failed to unload extension from JVM: {:?}", e);
             }
