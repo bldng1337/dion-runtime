@@ -106,9 +106,16 @@ async function pluginCall<T>(what: string, run: () => Promise<T>): Promise<T> {
 	} catch (error) {
 		if (error instanceof Error) {
 			const stack = typeof error.stack === "string" ? error.stack.trim() : "";
-			error.message = [`${what}: ${error.message}`, stack]
+			const message = [`${what}: ${error.message}`, stack]
 				.filter((part) => part.length > 0)
 				.join("\n");
+			try {
+				error.message = message;
+			} catch {
+				// A frozen error or a getter-only message: wrap it rather than
+				// replace it with the TypeError from the assignment.
+				throw new Error(message, { cause: error });
+			}
 		}
 		throw error;
 	}
