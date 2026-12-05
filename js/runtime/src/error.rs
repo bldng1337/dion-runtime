@@ -21,16 +21,7 @@ impl<T> ErrorConverter<T> for Result<T, serde_json::Error> {
   }
 
   fn map_to_node_code(self, status: napi::Status) -> Result<T, napi::Error> {
-    self.map_err(|e| {
-      napi::Error::new(
-        status,
-        format!(
-          "JsonError: {:?} at {}:{}",
-          e.classify(),
-          e.line(),
-          e.column()
-        ),
-      )
-    })
+    // Display carries serde's message along with the position.
+    self.map_err(|e| napi::Error::new(status, format!("JsonError: {e}")))
   }
 }
