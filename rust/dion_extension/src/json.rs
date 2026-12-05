@@ -65,7 +65,7 @@ impl Converter {
     ) -> JsResult<Option<Value>> {
         self.count(1)?;
         if let Some(string) = value.as_string() {
-            let string = string.to_std_string_escaped();
+            let string = string.to_std_string_lossy();
             self.string_bytes = self.string_bytes.saturating_add(string.len());
             if self.string_bytes > MAX_STRING_BYTES {
                 return Err(limit_error("value has too much text to convert"));
@@ -168,7 +168,7 @@ impl Converter {
             let property_key = key.to_property_key(context)?;
             let item = object.get(property_key, context)?;
             if let Some(item) = self.convert(&item, context, depth + 1)? {
-                map.insert(key.to_string(context)?.to_std_string_escaped(), item);
+                map.insert(key.to_string(context)?.to_std_string_lossy(), item);
             }
         }
         Ok(Value::Object(map))
@@ -202,6 +202,17 @@ mod tests {
         );
         let undefined = JsValue::undefined();
         assert_eq!(to_json(&undefined, &mut context).unwrap(), None);
+    }
+
+    #[test]
+    fn lone_surrogates_become_replacement_characters() {
+        let mut context = Context::default();
+        let value = eval(
+            &mut context,
+            "({ ['k' + String.fromCharCode(0xd800)]: 'a' + String.fromCharCode(0xdc00) })",
+        );
+        let json = to_json(&value, &mut context).unwrap().unwrap();
+        assert_eq!(json, serde_json::json!({ "k\u{fffd}": "a\u{fffd}" }));
     }
 
     #[test]
