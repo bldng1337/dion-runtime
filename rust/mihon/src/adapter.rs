@@ -720,12 +720,16 @@ impl Adapter for MihonAdapter {
         };
 
         // Write to temp file
+        // The counter keeps installs started within the same millisecond
+        // from writing one file.
+        static TEMP_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let temp_apk = self.base_path.join(format!(
-            "temp_{}.apk",
+            "temp_{}_{}.apk",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
-                .as_millis()
+                .as_millis(),
+            TEMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
         let temp_apk_path = temp_apk
             .to_str()
