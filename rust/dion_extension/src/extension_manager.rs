@@ -70,6 +70,7 @@ pub struct ExtensionMetadata {
     pub nsfw: bool,
 
     pub media_type: HashSet<MediaType>,
+    #[serde(deserialize_with = "dion_runtime::data::extension::merge_extension_types")]
     pub extension_type: HashSet<ExtensionType>,
 
     #[cfg_attr(feature = "type", specta(optional))]

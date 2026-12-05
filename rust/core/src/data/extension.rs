@@ -1,6 +1,6 @@
 use std::{collections::HashSet, hash::Hash};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 #[cfg(feature = "type")]
 use specta::Type;
 
@@ -29,6 +29,7 @@ pub struct ExtensionData {
     pub nsfw: bool,
 
     pub media_type: HashSet<MediaType>,
+    #[serde(deserialize_with = "merge_extension_types")]
     pub extension_type: HashSet<ExtensionType>,
 
     #[cfg_attr(feature = "type", specta(optional))]
@@ -76,6 +77,40 @@ pub enum ExtensionType {
     },
 }
 
+/// Types compare by variant, so a set keeps only the first of repeated
+/// entries; the url patterns of repeated `URLHandler` entries are merged
+/// instead of dropped.
+/// flutter_rust_bridge:ignore
+pub fn merge_extension_types<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<HashSet<ExtensionType>, D::Error> {
+    let types = Vec::<ExtensionType>::deserialize(deserializer)?;
+    let mut merged = HashSet::with_capacity(types.len());
+    for ty in types {
+        let ty = match (merged.take(&ty), ty) {
+            (
+                Some(ExtensionType::URLHandler {
+                    url_patterns: mut existing,
+                }),
+                ExtensionType::URLHandler { url_patterns },
+            ) => {
+                for pattern in url_patterns {
+                    if !existing.contains(&pattern) {
+                        existing.push(pattern);
+                    }
+                }
+                ExtensionType::URLHandler {
+                    url_patterns: existing,
+                }
+            }
+            (Some(existing), _) => existing,
+            (None, ty) => ty,
+        };
+        merged.insert(ty);
+    }
+    Ok(merged)
+}
+
 impl PartialEq for ExtensionType {
     fn eq(&self, other: &Self) -> bool {
         core::mem::discriminant(self) == core::mem::discriminant(other)
@@ -87,5 +122,33 @@ impl Eq for ExtensionType {}
 impl Hash for ExtensionType {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         core::mem::discriminant(self).hash(state);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Deserialize)]
+    struct Types {
+        #[serde(deserialize_with = "merge_extension_types")]
+        types: HashSet<ExtensionType>,
+    }
+
+    #[test]
+    fn repeated_url_handlers_keep_every_pattern() {
+        let parsed: Types = serde_json::from_value(serde_json::json!({
+            "types": [
+                { "type": "URLHandler", "url_patterns": ["a"] },
+                { "type": "URLHandler", "url_patterns": ["b", "a"] },
+            ]
+        }))
+        .unwrap();
+        let handler = parsed.types.iter().next().unwrap();
+        assert_eq!(parsed.types.len(), 1);
+        assert!(matches!(
+            handler,
+            ExtensionType::URLHandler { url_patterns } if url_patterns == &["a", "b"]
+        ));
     }
 }
