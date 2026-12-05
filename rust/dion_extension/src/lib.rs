@@ -291,6 +291,43 @@ mod tests {
             let _ = std::fs::remove_dir_all(dir);
         }
 
+        #[tokio::test]
+        async fn install_verifies_the_repository_hash() {
+            use sha2::Digest;
+            let (adapter, dir) = adapter("hash").await;
+            let server = MockServer::start_async().await;
+            let body = format!(
+                "//{}
+{CODE}",
+                serde_json::to_string(&manifest("hashed")).unwrap()
+            );
+            let hash: String = sha2::Sha256::digest(body.as_bytes())
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            server
+                .mock_async(|when, then| {
+                    when.method(GET).path("/hashed.dion.js");
+                    then.status(200).body(body.clone());
+                })
+                .await;
+            let url = server.url("/hashed.dion.js");
+
+            assert!(
+                adapter
+                    .install(&format!("{url}#sha256={}", "0".repeat(64)))
+                    .await
+                    .is_err()
+            );
+            assert!(!dir.join("hashed.dion.js").exists());
+            adapter
+                .install(&format!("{url}#sha256={hash}"))
+                .await
+                .unwrap();
+            assert!(dir.join("hashed.dion.js").exists());
+            let _ = std::fs::remove_dir_all(dir);
+        }
+
         /// Headers of a GitHub release asset: a long-past Last-Modified and no
         /// Cache-Control, which the HTTP cache treats as heuristically fresh.
         const OLD_LAST_MODIFIED: &str = "Mon, 01 Jan 2024 00:00:00 GMT";

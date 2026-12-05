@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { copyFile, exists, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
@@ -110,6 +111,9 @@ export async function buildIndex(
 			const dest = join(outDir, found.filename);
 			log(`Copying ${found.src} to ${dest}`);
 			await copyFile(found.src, dest);
+			const sha256 = createHash("sha256")
+				.update(new Uint8Array(await file(dest).arrayBuffer()))
+				.digest("hex");
 			try {
 				const packagejson = await getPackageMeta({
 					repoIndexPath: repoPkgPath,
@@ -119,6 +123,7 @@ export async function buildIndex(
 				return {
 					path: found.filename,
 					extdata: packagejson,
+					sha256,
 				};
 			} catch (e) {
 				console.error(

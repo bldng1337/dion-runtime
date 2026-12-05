@@ -130,6 +130,11 @@ impl ExtensionMetadata {
 struct RemoteExtensionMeta {
     path: String,
     extdata: ExtensionMetadata,
+    /// Hex SHA-256 of the bundle at [Self::path]. Carried to the install
+    /// location as a `#sha256=` fragment so the download can be verified.
+    #[cfg_attr(feature = "type", specta(optional))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sha256: Option<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone)]
@@ -174,9 +179,13 @@ impl DionRepoIndex {
                 content.push(dion_runtime::data::extension_repo::RemoteExtension {
                     id: ext.extdata.id.clone(),
                     remote_id: format!(
-                        "{}/{}",
+                        "{}/{}{}",
                         url.rsplit_once("/").unwrap_or((&url, "")).0,
-                        ext.path
+                        ext.path,
+                        ext.sha256
+                            .as_ref()
+                            .map(|hash| format!("#{SHA256_FRAGMENT}{hash}"))
+                            .unwrap_or_default()
                     ),
                     url: self.url.clone(),
                     name: ext.extdata.name.clone(),
@@ -292,6 +301,26 @@ impl DionExtensionAdapter {
     }
 }
 
+const SHA256_FRAGMENT: &str = "sha256=";
+
+fn sha256_hex(data: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(data)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Plain http is allowed only for local development servers.
+fn is_loopback_host(url: &reqwest::Url) -> bool {
+    match url.host() {
+        Some(url::Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+
 fn peek_manifest_string(contents: &str) -> Result<ExtensionData> {
     let first_line = contents
         .lines()
@@ -385,8 +414,28 @@ impl Adapter for DionExtensionAdapter {
     async fn install(&self, url: &str) -> Result<Box<dyn Extension>> {
         match url {
             location if location.starts_with("http://") || location.starts_with("https://") => {
-                let res = self.get_uncached(location).send().await?;
-                let body = crate::http::read_text(res, crate::http::MAX_DOWNLOAD_BYTES).await?;
+                let mut parsed = reqwest::Url::parse(location)?;
+                if parsed.scheme() == "http" && !is_loopback_host(&parsed) {
+                    bail!("Refusing to install an extension over plain http: {location}");
+                }
+                let expected = parsed
+                    .fragment()
+                    .and_then(|fragment| fragment.strip_prefix(SHA256_FRAGMENT))
+                    .map(str::to_ascii_lowercase);
+                parsed.set_fragment(None);
+                let res = self.get_uncached(parsed.as_str()).send().await?;
+                let res = res.error_for_status()?;
+                let body = crate::http::read_body(res, crate::http::MAX_DOWNLOAD_BYTES).await?;
+                if let Some(expected) = expected {
+                    let actual = sha256_hex(&body);
+                    if actual != expected {
+                        bail!(
+                            "Extension download from {parsed} does not match the repository \
+                             (sha256 {actual}, expected {expected})"
+                        );
+                    }
+                }
+                let body = String::from_utf8(body).context("Extension is not valid UTF-8")?;
                 self.install_source(body).await
             }
             location if location.starts_with("file://") => {
