@@ -133,11 +133,14 @@ fn datatype_inner(ctx: ExportContext, typ: &DataType) -> Result<String, Error> {
             format!("v.nullable({dt})")
         }
         DataType::Record(def) => {
-            format!(
-                "v.record({}, {})",
-                datatype_inner(ctx.clone(), &def.0)?,
-                datatype_inner(ctx, &def.1)?
-            )
+            let key = datatype_inner(ctx.clone(), &def.0)?;
+            // JSON object keys are always strings: a number key schema would
+            // reject every entry of an integer-keyed map.
+            let key = match key.as_str() {
+                "v.number()" | "v.bigint()" => r"v.pipe(v.string(), v.regex(/^-?\d+$/))".into(),
+                _ => key,
+            };
+            format!("v.record({key}, {})", datatype_inner(ctx, &def.1)?)
         }
         DataType::List(def) => {
             let dt = datatype_inner(ctx, def)?;
@@ -456,6 +459,19 @@ mod tests {
         assert_eq!(
             datatype(&Config::new(), &typ).unwrap(),
             r#"v.literal("say \"hi\"\\\n")"#
+        );
+    }
+
+    #[test]
+    fn integer_map_keys_validate_as_strings() {
+        use specta::datatype::PrimitiveType;
+        let typ = DataType::Record(Box::new((
+            DataType::Primitive(PrimitiveType::u32),
+            DataType::Primitive(PrimitiveType::String),
+        )));
+        assert_eq!(
+            datatype(&Config::new(), &typ).unwrap(),
+            r"v.record(v.pipe(v.string(), v.regex(/^-?\d+$/)), v.string())"
         );
     }
 
