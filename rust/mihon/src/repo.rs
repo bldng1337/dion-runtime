@@ -256,8 +256,8 @@ pub(crate) fn build_extension_repo(index_url: &str, store: &RepoStore) -> Extens
 /// the same code path the adapter uses at runtime (legacy JSON arrays,
 /// `repo.json` → `index_v2` redirects, gzipped protobuf stores).
 pub async fn fetch_repo(index_url: &str) -> Result<RepoIndex> {
-    let store = fetch_store(index_url.to_string()).await?;
-    let mut extensions = fetch_extensions(&store).await?;
+    let (store, legacy_list) = fetch_store(index_url.to_string()).await?;
+    let mut extensions = fetch_extensions(&store, legacy_list).await?;
     // A remote index must not point installs at local files.
     extensions.retain(|ext| {
         let remote = dion_runtime::file_url::is_remote_url(&ext.apk_url);
@@ -279,20 +279,28 @@ enum StoreResolution {
     Legacy(Option<LegacyRepoJson>),
 }
 
+/// A resolved store, plus the legacy extension array when the fetched
+/// payload already was that array, so it is not downloaded again.
+type FetchedStore = (RepoStore, Option<Vec<u8>>);
+
 /// Boxed so the `index_v2` redirect can recurse.
-fn fetch_store(index_url: String) -> Pin<Box<dyn Future<Output = Result<RepoStore>> + Send>> {
+fn fetch_store(index_url: String) -> Pin<Box<dyn Future<Output = Result<FetchedStore>> + Send>> {
     Box::pin(fetch_store_inner(index_url, 0))
 }
 
-async fn fetch_store_inner(index_url: String, depth: usize) -> Result<RepoStore> {
+async fn fetch_store_inner(index_url: String, depth: usize) -> Result<FetchedStore> {
     if depth >= MAX_STORE_REDIRECTS {
         bail!("too many index redirects while resolving {index_url}");
     }
     let body = get_bytes(&index_url).await?;
     match parse_store_payload(&index_url, &body)? {
-        StoreResolution::Store(store) => Ok(store),
+        StoreResolution::Store(store) => Ok((store, None)),
         StoreResolution::Legacy(repo_json) => {
-            resolve_legacy_store(index_url, repo_json, depth).await
+            let list = repo_json.is_none().then(|| decompress_if_gzipped(&body));
+            let store = resolve_legacy_store(index_url.clone(), repo_json, depth).await?;
+            // Only while the store still is this index, not its index_v2.
+            let list = list.filter(|_| store.is_legacy && store.index_url == index_url);
+            Ok((store, list))
         }
     }
 }
@@ -329,7 +337,7 @@ async fn resolve_legacy_store(
         .filter(|v| !v.is_empty())
     {
         match Box::pin(fetch_store_inner(v2.to_string(), depth + 1)).await {
-            Ok(store) => return Ok(store),
+            Ok((store, _)) => return Ok(store),
             Err(err) => log::warn!(
                 "index_v2 store {v2} is unavailable, falling back to the legacy index: {err:#}"
             ),
@@ -383,7 +391,10 @@ fn parse_store_payload(index_url: &str, body: &[u8]) -> Result<StoreResolution> 
 }
 
 /// Fetch the extension list for a resolved store.
-async fn fetch_extensions(store: &RepoStore) -> Result<Vec<RepoExtension>> {
+async fn fetch_extensions(
+    store: &RepoStore,
+    legacy_list: Option<Vec<u8>>,
+) -> Result<Vec<RepoExtension>> {
     if store.is_legacy {
         // Legacy stores keep serving the plain JSON array. `index_url` is
         // either the repo's `repo.json` (already the full path minus the
@@ -393,7 +404,10 @@ async fn fetch_extensions(store: &RepoStore) -> Result<Vec<RepoExtension>> {
             Some(dir) => dir.to_string(),
             None => repo_base_url(&store.index_url),
         };
-        let body = get_bytes(&format!("{}/index.min.json", base)).await?;
+        let body = match legacy_list {
+            Some(body) => body,
+            None => get_bytes(&format!("{}/index.min.json", base)).await?,
+        };
         let list: Vec<LegacyExtensionJson> =
             serde_json::from_slice(&body).context("invalid legacy index JSON")?;
         Ok(list
