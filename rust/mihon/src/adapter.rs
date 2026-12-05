@@ -725,6 +725,29 @@ impl Adapter for MihonAdapter {
             .await
             .context("Failed to write temp APK")?;
 
+        // The package name comes from the APK manifest and names files under
+        // `jars/`; a crafted one (`../../x`) would escape that directory. The
+        // desktop bridge writes and deletes files by that name, so it is
+        // checked on the manifest before the bridge sees the APK.
+        let native_package = {
+            let temp_apk = temp_apk.clone();
+            tokio::task::spawn_blocking(move || {
+                let meta = crate::apk::MihonExtensionMetadata::from_apk(&temp_apk)?;
+                validate_package_name(&meta.package)?;
+                Ok::<_, anyhow::Error>(meta.package)
+            })
+            .await
+            .map_err(anyhow::Error::from)
+            .and_then(|result| result)
+        };
+        let native_package = match native_package {
+            Ok(package) => package,
+            Err(err) => {
+                tokio::fs::remove_file(&temp_apk).await.ok();
+                return Err(err.context("Failed to read the APK manifest"));
+            }
+        };
+
         // Install extension via JNI bridge.
         // On desktop: APK -> JAR conversion (dex2jar).
         // On Android: metadata extraction only (APK path returned as-is).
@@ -738,11 +761,13 @@ impl Adapter for MihonAdapter {
                 return Err(err);
             }
         };
-        // The package name comes from the APK manifest and names files under
-        // `jars/`; a crafted one (`../../x`) would escape that directory.
-        if let Err(err) = validate_package_name(&install_result.metadata.package_name) {
+        if install_result.metadata.package_name != native_package {
             tokio::fs::remove_file(&temp_apk).await.ok();
-            return Err(err);
+            bail!(
+                "Bridge reported package {:?}, but the manifest declares {:?}",
+                install_result.metadata.package_name,
+                native_package
+            );
         }
 
         // On desktop, the temp APK is converted to a JAR. On Android, the APK is kept.

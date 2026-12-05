@@ -52,10 +52,15 @@ impl MihonExtensionMetadata {
             .by_name("AndroidManifest.xml")
             .context("AndroidManifest.xml not found in APK")?;
 
+        const MAX_MANIFEST_BYTES: u64 = 8 * 1024 * 1024;
         let mut manifest_data = Vec::new();
-        manifest_entry
+        (&mut manifest_entry)
+            .take(MAX_MANIFEST_BYTES + 1)
             .read_to_end(&mut manifest_data)
             .context("Failed to read AndroidManifest.xml")?;
+        if manifest_data.len() as u64 > MAX_MANIFEST_BYTES {
+            bail!("AndroidManifest.xml exceeds {MAX_MANIFEST_BYTES} bytes");
+        }
 
         // Parse binary XML
         let mut parser = BinaryXmlParser::new();

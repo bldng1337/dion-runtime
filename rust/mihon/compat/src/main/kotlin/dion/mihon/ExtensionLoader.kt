@@ -54,6 +54,10 @@ class ExtensionLoader(
 
         logger.debug { "Package name: $packageName" }
 
+        // The package name names files in [extensionsDir]; refuse anything that
+        // is not a plain Java package name before touching the file system.
+        require(isValidPackageName(packageName)) { "Invalid APK package name: $packageName" }
+
         // Parse manifest XML to get meta-data elements
         val manifestXml = apk.manifestXml
         val metaDataMap = parseMetaDataFromManifest(manifestXml)
@@ -80,6 +84,32 @@ class ExtensionLoader(
         }
 
         logger.debug { "Extension main class: $fullClassName" }
+
+        // Extract metadata. Anime extensions use the `tachiyomi.animeextension.*`
+        // keys, novel (tsundoku) extensions use the `tachiyomi.novelextension.*`
+        // keys, and manga extensions use `tachiyomi.extension.*`.
+        val nsfwKey = when {
+            isAnime -> METADATA_ANIME_NSFW
+            isNovel -> METADATA_NOVEL_NSFW
+            else -> METADATA_NSFW
+        }
+        val libVersionKey = when {
+            isAnime -> METADATA_ANIME_LIB_VERSION
+            // Novel extensions don't ship a lib version; default to 1.0 below.
+            isNovel -> null
+            else -> METADATA_LIB_VERSION
+        }
+        val nsfw = metaDataMap[nsfwKey]?.let { it == "1" || it.equals("true", ignoreCase = true) } ?: false
+        val libVersion = libVersionKey?.let { metaDataMap[it] } ?: "1.0"
+
+        // Validate lib version for compatibility before any file is replaced
+        val libVersionNum = libVersion.substringBeforeLast('.').toDoubleOrNull()
+        if (libVersionNum == null || libVersionNum < LIB_VERSION_MIN || libVersionNum > LIB_VERSION_MAX) {
+            throw IllegalArgumentException(
+                "Lib version is $libVersionNum, while only versions " +
+                        "$LIB_VERSION_MIN to $LIB_VERSION_MAX are allowed"
+            )
+        }
 
         // File paths - use packageName as base to avoid collisions when
         // multiple extensions are installed from temp APK files (e.g. temp.apk)
@@ -116,32 +146,6 @@ class ExtensionLoader(
             apk.close()
         }
 
-        // Extract metadata. Anime extensions use the `tachiyomi.animeextension.*`
-        // keys, novel (tsundoku) extensions use the `tachiyomi.novelextension.*`
-        // keys, and manga extensions use `tachiyomi.extension.*`.
-        val nsfwKey = when {
-            isAnime -> METADATA_ANIME_NSFW
-            isNovel -> METADATA_NOVEL_NSFW
-            else -> METADATA_NSFW
-        }
-        val libVersionKey = when {
-            isAnime -> METADATA_ANIME_LIB_VERSION
-            // Novel extensions don't ship a lib version; default to 1.0 below.
-            isNovel -> null
-            else -> METADATA_LIB_VERSION
-        }
-        val nsfw = metaDataMap[nsfwKey]?.let { it == "1" || it.equals("true", ignoreCase = true) } ?: false
-        val libVersion = libVersionKey?.let { metaDataMap[it] } ?: "1.0"
-
-        // Validate lib version for compatibility
-        val libVersionNum = libVersion.substringBeforeLast('.').toDoubleOrNull()
-        if (libVersionNum == null || libVersionNum < LIB_VERSION_MIN || libVersionNum > LIB_VERSION_MAX) {
-            throw IllegalArgumentException(
-                "Lib version is $libVersionNum, while only versions " +
-                        "$LIB_VERSION_MIN to $LIB_VERSION_MAX are allowed"
-            )
-        }
-
         // Extract the extension's launcher icon from the APK. The host image
         // loader cannot resolve the legacy `mihon://icon/{id}` placeholder, so
         // we extract a raster icon to a file and return its path instead.
@@ -166,6 +170,9 @@ class ExtensionLoader(
             iconPath = iconPath
         )
     }
+
+    private fun isValidPackageName(name: String?): Boolean =
+        name != null && name.length <= 255 && PACKAGE_NAME.matches(name)
 
     /**
      * Parse meta-data elements from AndroidManifest.xml
@@ -263,6 +270,10 @@ class ExtensionLoader(
                 while (entry != null) {
                     if (entry.name.startsWith("assets/") && !entry.isDirectory) {
                         val assetFile = File(assetsDir, entry.name)
+                        // Zip Slip: `assets/../../x` must not land outside the assets dir.
+                        require(assetFile.canonicalFile.startsWith(assetsDir.canonicalFile)) {
+                            "Asset entry escapes the extension directory: ${entry.name}"
+                        }
                         assetFile.parentFile?.mkdirs()
                         FileOutputStream(assetFile).use { out ->
                             zipIn.copyTo(out)
@@ -505,6 +516,8 @@ class ExtensionLoader(
 
         // Supported extension lib versions (1.0 allows legacy
         // extensions that predate the tachiyomi.extension.lib.version metadata)
+        private val PACKAGE_NAME = Regex("""[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*""")
+
         const val LIB_VERSION_MIN = 1.0
         const val LIB_VERSION_MAX = 1.5
 
