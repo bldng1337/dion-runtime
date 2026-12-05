@@ -153,35 +153,24 @@ impl ProxyExtension {
 
     #[frb(serialize)]
     pub async fn remove_permission(&self, permission: Permission) -> Result<()> {
-        let snapshot = {
-            let mut store = self.inner.inner.get_data().write().await;
-            store.permission.remove_permission(permission);
-            store.permission.get_permissions().clone()
-        };
+        let store = self.inner.inner.get_data();
+        store.write().await.permission.remove_permission(permission);
         let client = self.inner.inner.get_client();
-        dion_runtime::store::permission::PermissionStore::persist(&snapshot, client).await?;
+        dion_runtime::store::permission::PermissionStore::persist_current(store, client).await?;
         Ok(())
     }
 
     #[frb(serialize)]
     pub async fn grant_permissions(&self, permissions: Vec<Permission>) -> Result<()> {
+        let store = self.inner.inner.get_data();
         {
-            let mut store = self.inner.inner.get_data().write().await;
+            let mut store = store.write().await;
             for permission in permissions {
                 store.permission.grant(permission);
             }
         }
-        let snapshot = self
-            .inner
-            .inner
-            .get_data()
-            .read()
-            .await
-            .permission
-            .get_permissions()
-            .clone();
         let client = self.inner.inner.get_client();
-        dion_runtime::store::permission::PermissionStore::persist(&snapshot, client).await?;
+        dion_runtime::store::permission::PermissionStore::persist_current(store, client).await?;
         Ok(())
     }
 

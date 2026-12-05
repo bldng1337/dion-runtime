@@ -221,10 +221,9 @@ impl InnerExtension {
         };
         if granted {
             grant(&mut self.store.write().await.permission, permission);
-            // Persist via a snapshot, without holding the store lock: the
-            // host round-trip may re-enter the runtime.
-            let snapshot = self.store.read().await.permission.get_permissions().clone();
-            if let Err(err) = PermissionStore::persist(&snapshot, self.client.as_ref()).await {
+            if let Err(err) =
+                PermissionStore::persist_current(&self.store, self.client.as_ref()).await
+            {
                 log::warn!("Failed to persist granted permissions: {err:?}");
             }
         }

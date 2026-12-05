@@ -81,16 +81,9 @@ mod permission {
                                 let mut ext_store = runtime_data.store.write().await;
                                 ext_store.permission.grant(permission);
                             }
-                            let snapshot = runtime_data
-                                .store
-                                .read()
-                                .await
-                                .permission
-                                .get_permissions()
-                                .clone();
                             if let Err(err) =
-                                dion_runtime::store::permission::PermissionStore::persist(
-                                    &snapshot,
+                                dion_runtime::store::permission::PermissionStore::persist_current(
+                                    &runtime_data.store,
                                     runtime_data.client.as_ref(),
                                 )
                                 .await

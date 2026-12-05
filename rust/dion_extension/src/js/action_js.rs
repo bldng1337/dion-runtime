@@ -120,8 +120,7 @@ pub(crate) async fn ensure_action_permission(
         anyhow::bail!("ActionPopup permission was denied");
     }
     ext.store.write().await.permission.grant(permission);
-    let snapshot = ext.store.read().await.permission.get_permissions().clone();
-    if let Err(err) = PermissionStore::persist(&snapshot, ext.client.as_ref()).await {
+    if let Err(err) = PermissionStore::persist_current(&ext.store, ext.client.as_ref()).await {
         log::warn!("Failed to persist granted permissions: {err:?}");
     }
     Ok(())
