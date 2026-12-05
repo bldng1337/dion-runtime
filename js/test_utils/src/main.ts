@@ -153,6 +153,28 @@ function check(
 	throw new Error(message);
 }
 
+/**
+ * Fetches `link`, reporting a failed request or a non-ok status through
+ * `check`; undefined when nothing further can be checked.
+ */
+async function fetchChecked(
+	link: Link,
+	assertmsg: string | undefined,
+	lenient: boolean | undefined,
+) {
+	const unreachable = `${assertmsg ?? ""} ${link.url} is not a valid url or not reachable`;
+	try {
+		const response = await fetch(link.url, {
+			headers: link.header ?? undefined,
+		});
+		check(response.ok, unreachable, lenient);
+		return response.ok ? response : undefined;
+	} catch (e) {
+		check(false, `${unreachable}: ${e}`, lenient);
+		return undefined;
+	}
+}
+
 export async function assertValidM3U8(
 	link: Link,
 	options?: {
@@ -163,12 +185,12 @@ export async function assertValidM3U8(
 ) {
 	console.log(`Checking ${link.url}`);
 	await ratelimit(time);
-	const response = await fetch(link.url, { headers: link.header ?? undefined });
-	check(
-		response.ok,
-		`${options?.assertmsg ?? ""} ${link.url} is not a valid url or not reachable`,
+	const response = await fetchChecked(
+		link,
+		options?.assertmsg,
 		options?.lenient,
 	);
+	if (!response) return;
 	const parser = new Parser({
 		uri: link.url,
 	});
@@ -190,12 +212,12 @@ export async function assertValidImageURL(
 	},
 ) {
 	await ratelimit(time);
-	const response = await fetch(link.url, { headers: link.header ?? undefined });
-	check(
-		response.ok,
-		`${options?.assertmsg ?? ""} ${link.url} is not a valid url or not reachable`,
+	const response = await fetchChecked(
+		link,
+		options?.assertmsg,
 		options?.lenient,
 	);
+	if (!response) return;
 	check(
 		response.headers
 			.get("content-type")
@@ -215,12 +237,7 @@ export async function assertValidURL(
 	},
 ) {
 	await ratelimit(time);
-	const response = await fetch(link.url, { headers: link.header ?? undefined });
-	check(
-		response.ok,
-		`${options?.assertmsg ?? ""} ${link.url} is not a valid url or not reachable`,
-		options?.lenient,
-	);
+	await fetchChecked(link, options?.assertmsg, options?.lenient);
 }
 
 function sample<T>(arr: T[] | undefined | null, n: number): T[] {
