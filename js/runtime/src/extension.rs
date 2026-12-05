@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use dion_runtime::{
   data::{
@@ -18,11 +19,14 @@ use crate::{cancel::CancelTokenProxy, error::ErrorConverter};
 #[napi(js_name = "Extension")]
 pub struct ExtensionProxy {
   pub(crate) extension: RwLock<Box<dyn Extension>>,
+  /// Answers `enabled` while an enable or reload holds the lock.
+  last_enabled: AtomicBool,
 }
 
 impl From<Box<dyn Extension>> for ExtensionProxy {
   fn from(value: Box<dyn Extension>) -> Self {
     Self {
+      last_enabled: AtomicBool::new(value.is_enabled()),
       extension: RwLock::new(value),
     }
   }
@@ -32,10 +36,10 @@ impl From<Box<dyn Extension>> for ExtensionProxy {
 impl ExtensionProxy {
   #[napi(getter)]
   pub fn enabled(&self) -> bool {
-    self
-      .extension
-      .try_read()
-      .is_ok_and(|extension| extension.is_enabled())
+    match self.extension.try_read() {
+      Ok(extension) => extension.is_enabled(),
+      Err(_) => self.last_enabled.load(Ordering::Relaxed),
+    }
   }
 
   #[napi(
@@ -56,18 +60,22 @@ impl ExtensionProxy {
 
   #[napi]
   pub async fn set_enabled(&self, enabled: bool) -> Result<(), napi::Error> {
+    let mut extension = self.extension.write().await;
+    let result = extension.set_enabled(enabled).await;
     self
-      .extension
-      .write()
-      .await
-      .set_enabled(enabled)
-      .await
-      .map_to_node()
+      .last_enabled
+      .store(extension.is_enabled(), Ordering::Relaxed);
+    result.map_to_node()
   }
 
   #[napi]
   pub async fn reload(&self) -> Result<(), napi::Error> {
-    self.extension.write().await.reload().await.map_to_node()
+    let mut extension = self.extension.write().await;
+    let result = extension.reload().await;
+    self
+      .last_enabled
+      .store(extension.is_enabled(), Ordering::Relaxed);
+    result.map_to_node()
   }
 
   #[napi(
