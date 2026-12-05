@@ -211,13 +211,23 @@ mod network {
         // A poisoned lock means another thread panicked while holding it;
         // surface that as a JS error instead of taking down this thread (a
         // panic here would permanently kill the extension's JS runtime).
-        let cookies = network.network.cookies.lock().map_err(|_| {
-            JsError::from_native(
-                JsNativeError::error().with_message("Cookie store lock is poisoned"),
-            )
-        })?;
+        // Copied out so the lock is released before any JS runs: setting a
+        // property can call a setter the extension put on Object.prototype,
+        // and a setter calling getCookies() again would deadlock on the lock.
+        let cookies: Vec<_> = network
+            .network
+            .cookies
+            .lock()
+            .map_err(|_| {
+                JsError::from_native(
+                    JsNativeError::error().with_message("Cookie store lock is poisoned"),
+                )
+            })?
+            .iter_unexpired()
+            .cloned()
+            .collect();
         let array = JsArray::new(context)?;
-        for cookie in cookies.iter_unexpired() {
+        for cookie in &cookies {
             let obj = js_object!({
                 "httpOnly": cookie.http_only().unwrap_or_default(),
                 "secure": cookie.secure().unwrap_or_default(),
