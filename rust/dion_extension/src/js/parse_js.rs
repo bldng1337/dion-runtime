@@ -58,11 +58,30 @@ fn apply_inline_style(element: &ElementRef, mut style: TextStyle) -> TextStyle {
     style
 }
 
+/// Nesting depth past which a subtree is flattened to plain text instead of
+/// being walked recursively, so hostile markup cannot overflow the stack.
+const MAX_HTML_DEPTH: usize = 256;
+
+fn flattened_text(element: ElementRef) -> Vec<MixedContent> {
+    let content: String = element.text().collect();
+    if content.trim().is_empty() {
+        return vec![];
+    }
+    vec![MixedContent::Text {
+        content,
+        style: None,
+    }]
+}
+
 fn collect_text_with_style<'a>(
     element: ElementRef<'a>,
     base_style: &TextStyle,
     doc: &'a Html,
+    depth: usize,
 ) -> Vec<MixedContent> {
+    if depth >= MAX_HTML_DEPTH {
+        return flattened_text(element);
+    }
     let mut result = Vec::new();
     let new_style = apply_inline_style(&element, base_style.clone());
 
@@ -86,12 +105,17 @@ fn collect_text_with_style<'a>(
                     let tag = child_el.value().name().to_ascii_lowercase();
                     if tag == "table" {
                         result.push(MixedContent::Table {
-                            columns: convert_table(&child_el, doc),
+                            columns: convert_table(&child_el, doc, depth + 1),
                         });
                     } else if tag == "style" || tag == "script" {
                         continue;
                     } else {
-                        result.extend(collect_text_with_style(child_el, &new_style, doc));
+                        result.extend(collect_text_with_style(
+                            child_el,
+                            &new_style,
+                            doc,
+                            depth + 1,
+                        ));
                     }
                 }
             }
@@ -118,12 +142,15 @@ fn mixed_to_paragraph(mixed: Vec<MixedContent>) -> Paragraph {
     Paragraph::Mixed { content: mixed }
 }
 
-fn convert_table(table: &ElementRef, doc: &Html) -> Vec<Row> {
+fn convert_table(table: &ElementRef, doc: &Html, depth: usize) -> Vec<Row> {
     let mut rows = Vec::new();
+    if depth >= MAX_HTML_DEPTH {
+        return rows;
+    }
     for tr in table.select(&Selector::parse("tr").unwrap()) {
         let mut cells = Vec::new();
         for cell in tr.select(&Selector::parse("th, td").unwrap()) {
-            let mixed = element_inner_to_mixed(cell, doc);
+            let mixed = element_inner_to_mixed(cell, doc, depth + 1);
             cells.push(mixed_to_paragraph(mixed));
         }
         if !cells.is_empty() {
@@ -168,20 +195,23 @@ fn is_block_element(tag: &str) -> bool {
     )
 }
 
-fn element_to_mixed_content(element: ElementRef, doc: &Html) -> Vec<MixedContent> {
+fn element_to_mixed_content(element: ElementRef, doc: &Html, depth: usize) -> Vec<MixedContent> {
     let tag = element.value().name().to_ascii_lowercase();
     if tag == "table" {
         return vec![MixedContent::Table {
-            columns: convert_table(&element, doc),
+            columns: convert_table(&element, doc, depth),
         }];
     }
     if tag == "style" || tag == "script" {
         return vec![];
     }
-    collect_text_with_style(element, &TextStyle::default(), doc)
+    collect_text_with_style(element, &TextStyle::default(), doc, depth)
 }
 
-fn element_inner_to_mixed(element: ElementRef, doc: &Html) -> Vec<MixedContent> {
+fn element_inner_to_mixed(element: ElementRef, doc: &Html, depth: usize) -> Vec<MixedContent> {
+    if depth >= MAX_HTML_DEPTH {
+        return flattened_text(element);
+    }
     let mut paragraphs: Vec<MixedContent> = Vec::new();
     let mut current_inline: Vec<MixedContent> = Vec::new();
 
@@ -235,14 +265,14 @@ fn element_inner_to_mixed(element: ElementRef, doc: &Html) -> Vec<MixedContent> 
                     if tag == "table" {
                         flush_inline(&mut current_inline, &mut paragraphs);
                         paragraphs.push(MixedContent::Table {
-                            columns: convert_table(&child_el, doc),
+                            columns: convert_table(&child_el, doc, depth + 1),
                         });
                         continue;
                     }
 
                     if is_block_element(&tag) {
                         flush_inline(&mut current_inline, &mut paragraphs);
-                        let inner = element_to_mixed_content(child_el, doc);
+                        let inner = element_to_mixed_content(child_el, doc, depth + 1);
                         paragraphs.extend(inner);
                         continue;
                     }
@@ -251,6 +281,7 @@ fn element_inner_to_mixed(element: ElementRef, doc: &Html) -> Vec<MixedContent> 
                         child_el,
                         &TextStyle::default(),
                         doc,
+                        depth + 1,
                     ));
                 }
             }
@@ -286,7 +317,7 @@ fn element_to_paragraph_list(element: ElementRef, doc: &Html) -> Vec<Paragraph> 
 
                     if tag == "table" {
                         result.push(Paragraph::Table {
-                            columns: convert_table(&child_el, doc),
+                            columns: convert_table(&child_el, doc, 1),
                         });
                         continue;
                     }
@@ -296,7 +327,7 @@ fn element_to_paragraph_list(element: ElementRef, doc: &Html) -> Vec<Paragraph> 
                     }
 
                     if is_block_element(&tag) {
-                        let mixed = element_to_mixed_content(child_el, doc);
+                        let mixed = element_to_mixed_content(child_el, doc, 1);
                         if mixed.is_empty() {
                             continue;
                         }
@@ -339,7 +370,7 @@ fn element_to_paragraph_list(element: ElementRef, doc: &Html) -> Vec<Paragraph> 
                         continue;
                     }
 
-                    let inline = collect_text_with_style(child_el, &TextStyle::default(), doc);
+                    let inline = collect_text_with_style(child_el, &TextStyle::default(), doc, 1);
                     for mc in inline {
                         match mc {
                             MixedContent::Text { ref content, .. } if content.trim().is_empty() => {
@@ -987,5 +1018,19 @@ mod tests {
         assert!(looks_like_xml("  <?xml version=\"1.0\"?>\n<feed/>"));
         assert!(!looks_like_xml("<!DOCTYPE html><html></html>"));
         assert!(!looks_like_xml("<feed></feed>"));
+    }
+
+    #[test]
+    fn deeply_nested_html_is_flattened() {
+        let handle = std::thread::Builder::new()
+            .stack_size(1024 * 1024)
+            .spawn(|| {
+                let html = format!("{}deep{}", "<b>".repeat(100_000), "</b>".repeat(100_000));
+                let doc = Html::parse_document(&format!("<p>{html}</p>"));
+                let paragraphs = element_to_paragraph_list(doc.root_element(), &doc);
+                serde_json::to_string(&paragraphs).unwrap()
+            })
+            .unwrap();
+        assert!(handle.join().unwrap().contains("deep"));
     }
 }
