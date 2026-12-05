@@ -333,6 +333,10 @@ impl Extension for MihonExtension {
         token: Option<CancellationToken>,
     ) -> Result<EntryListResult> {
         self.ensure_enabled()?;
+        // The settings here are filters, not preferences; only the stored
+        // preferences apply. Sources read them for listings too (mirror
+        // domains, languages, ...).
+        self.apply_preferences(&HashMap::new()).await;
         let settings = self.resolve_search_settings(settings).await;
         // Mihon/Tachiyomi uses 1-indexed pages, but the runtime uses 0-indexed
         let mihon_page = page + 1;
@@ -378,6 +382,7 @@ impl Extension for MihonExtension {
         token: Option<CancellationToken>,
     ) -> Result<EntryListResult> {
         self.ensure_enabled()?;
+        self.apply_preferences(&HashMap::new()).await;
         let settings = self.resolve_search_settings(settings).await;
         // Parse the caller-supplied filter string. It may be a plain query,
         // a `{"query":..,"filters":[..]}` object, or a bare `[FilterDto..]` array.
