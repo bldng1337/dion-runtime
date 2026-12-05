@@ -139,6 +139,11 @@ export async function fetchApi(
 	});
 }
 
+/**
+ * Like the app, failures read as empty text, which plugins check for. A
+ * denied permission still throws: as empty text it would look like a site
+ * with no results instead of something the user can fix.
+ */
 export async function fetchText(
 	url: string | URL,
 	init?: FetchInit,
@@ -146,14 +151,20 @@ export async function fetchText(
 ): Promise<string> {
 	try {
 		const res = await fetchApi(url, init);
-		if (!res.ok) return "";
+		if (!res.ok) {
+			console.warn(`fetchText: ${res.status} from ${String(url)}`);
+			return "";
+		}
 		// An explicit encoding (utf-8 included) overrides the response's
 		// charset, as in the app.
 		if (encoding) {
 			return new TextDecoder(encoding).decode(await res.bytes());
 		}
 		return await res.text();
-	} catch {
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		if (/permission .* was denied/i.test(message)) throw error;
+		console.warn(`fetchText: ${message}`);
 		return "";
 	}
 }
