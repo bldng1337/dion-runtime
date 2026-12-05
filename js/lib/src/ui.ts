@@ -46,13 +46,17 @@ export function Text(text: string, style?: TextStyle | null): CustomUI {
  * Accepts anything the runtime parses leniently: an ISO-8601 string, an
  * epoch-seconds/milliseconds number, or an object whose `toJSON()` returns
  * an ISO-8601 string (`Date`, `Temporal.Instant.from(...)`, ...).
+ * A missing or invalid time renders as empty text, since the runtime would
+ * reject the whole tree over it.
  */
 export function Timestamp(
-	timestamp: TimestampInput,
+	timestamp: TimestampInput | null | undefined,
 	display: TimestampType = "Relative",
 ): CustomUI {
+	if (timestamp === null || timestamp === undefined) return Text("");
 	const iso =
 		typeof timestamp === "object" ? timestamp.toJSON() : String(timestamp);
+	if (iso === null || iso === undefined) return Text("");
 	return {
 		type: "Timestamp",
 		timestamp: iso,
