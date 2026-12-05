@@ -50,7 +50,13 @@ impl JvmHandle {
             // trusted (user-installed extension APKs converted by our loader),
             // so disabling verification here aligns with the runtime's threat
             // model and avoids rejecting extensions over dex2jar codegen quirks.
-            .option("-Xverify:none")
+            // Verification is no sandbox either: extension code already runs
+            // with full JVM privileges.
+            //
+            // `-Xverify:none` is deprecated since JDK 13; it only switched off
+            // this flag (local verification is already off by default).
+            .option("-XX:+UnlockDiagnosticVMOptions")
+            .option("-XX:-BytecodeVerificationRemote")
             .build()
             .context("Failed to build JVM args")?;
 
