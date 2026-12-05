@@ -1,6 +1,6 @@
 use crate::extension::{container::InnerExtension, executor::Task};
 use crate::network::{CONNECT_TIMEOUT, READ_TIMEOUT};
-use crate::range_file::ProxyBody;
+use crate::range_file::{BoxError, ProxyBody};
 use crate::utils::AbortOnDrop;
 use anyhow::{Context, Result};
 use dion_runtime::data::extension::ExtensionData;
@@ -304,6 +304,89 @@ impl TryFrom<serde_json::Value> for ProxyResult {
     }
 }
 
+/// Headers that describe the upstream connection, not the response, so they must not reach the local client.
+fn strip_hop_by_hop(headers: &mut hyper::HeaderMap) {
+    let listed: Vec<String> = headers
+        .get_all(hyper::header::CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .map(|name| name.trim().to_ascii_lowercase())
+        .filter(|name| !name.is_empty())
+        .collect();
+    for name in listed {
+        headers.remove(name.as_str());
+    }
+    for name in [
+        "connection",
+        "keep-alive",
+        "proxy-connection",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+    ] {
+        headers.remove(name);
+    }
+}
+
+/// Fails a streamed upstream body that stalls for longer than `idle`, instead of holding the client forever.
+struct IdleTimeoutBody<B> {
+    inner: B,
+    idle: std::time::Duration,
+    deadline: std::pin::Pin<Box<tokio::time::Sleep>>,
+}
+
+impl<B> IdleTimeoutBody<B> {
+    fn new(inner: B, idle: std::time::Duration) -> Self {
+        Self {
+            inner,
+            idle,
+            deadline: Box::pin(tokio::time::sleep(idle)),
+        }
+    }
+}
+
+impl<B> hyper::body::Body for IdleTimeoutBody<B>
+where
+    B: hyper::body::Body<Data = Bytes> + Unpin,
+    B::Error: Into<BoxError>,
+{
+    type Data = Bytes;
+    type Error = BoxError;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<std::result::Result<hyper::body::Frame<Bytes>, BoxError>>> {
+        use std::future::Future;
+        use std::task::Poll;
+        let this = &mut *self;
+        match std::pin::Pin::new(&mut this.inner).poll_frame(cx) {
+            Poll::Ready(frame) => {
+                this.deadline
+                    .as_mut()
+                    .reset(tokio::time::Instant::now() + this.idle);
+                Poll::Ready(frame.map(|frame| frame.map_err(Into::into)))
+            }
+            Poll::Pending => match this.deadline.as_mut().poll(cx) {
+                Poll::Ready(()) => Poll::Ready(Some(Err("Upstream response body stalled".into()))),
+                Poll::Pending => Poll::Pending,
+            },
+        }
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.inner.is_end_stream()
+    }
+
+    fn size_hint(&self) -> hyper::body::SizeHint {
+        self.inner.size_hint()
+    }
+}
+
 fn path_belongs_to(path: &str, ext_path: &str) -> bool {
     path.strip_prefix(ext_path)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
@@ -593,8 +676,9 @@ impl Proxy {
                         tokio::time::timeout(READ_TIMEOUT, client.request(request_with_body))
                             .await
                             .context("Timed out waiting for handleProxy redirect target")??;
-                    let (parts, body) = response.into_parts();
-                    let boxed_body = body.map_err(Into::into).boxed();
+                    let (mut parts, body) = response.into_parts();
+                    strip_hop_by_hop(&mut parts.headers);
+                    let boxed_body = IdleTimeoutBody::new(body, READ_TIMEOUT).boxed();
                     return Ok(Response::from_parts(parts, boxed_body));
                 }
             }
@@ -804,6 +888,41 @@ mod tests {
 
         drop(owner);
         assert_eq!(resolve_proxy_url("proxy://extproxy/resolve.Test"), None);
+    }
+
+    #[test]
+    fn hop_by_hop_headers_are_not_forwarded() {
+        let mut headers = hyper::HeaderMap::new();
+        headers.insert("connection", "keep-alive, x-upstream-hop".parse().unwrap());
+        headers.insert("keep-alive", "timeout=5".parse().unwrap());
+        headers.insert("transfer-encoding", "chunked".parse().unwrap());
+        headers.insert("x-upstream-hop", "1".parse().unwrap());
+        headers.insert("content-type", "video/mp4".parse().unwrap());
+
+        strip_hop_by_hop(&mut headers);
+
+        assert_eq!(headers.len(), 1);
+        assert!(headers.contains_key("content-type"));
+    }
+
+    #[tokio::test]
+    async fn a_stalled_upstream_body_fails() {
+        struct Stalled;
+        impl hyper::body::Body for Stalled {
+            type Data = Bytes;
+            type Error = BoxError;
+            fn poll_frame(
+                self: std::pin::Pin<&mut Self>,
+                _: &mut std::task::Context<'_>,
+            ) -> std::task::Poll<Option<std::result::Result<hyper::body::Frame<Bytes>, BoxError>>>
+            {
+                std::task::Poll::Pending
+            }
+        }
+
+        let body = IdleTimeoutBody::new(Stalled, std::time::Duration::from_millis(10));
+
+        assert!(body.collect().await.is_err());
     }
 
     #[test]
