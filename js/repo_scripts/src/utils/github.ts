@@ -61,7 +61,30 @@ export async function gitDefaultBranch(cwd: string): Promise<string> {
 			.nothrow();
 	const out = res.stdout.toString().trim();
 	const branch = out.split("/").slice(1).join("/") || out;
-	return branch.length ? branch : "main";
+	if (branch.length) return branch;
+
+	// origin/HEAD is only set by a clone; a repo pushed from a local init has
+	// none, and guessing "main" there yields a workflow that never runs.
+	const hasRef = async (ref: string) =>
+		(await $`git -C ${cwd} rev-parse --verify --quiet ${ref}`.quiet().nothrow())
+			.exitCode === 0;
+	const existing: string[] = [];
+	for (const name of ["main", "master"]) {
+		if (
+			(await hasRef(`refs/remotes/origin/${name}`)) ||
+			(await hasRef(`refs/heads/${name}`))
+		) {
+			existing.push(name);
+		}
+	}
+	if (existing.length === 1) return existing[0] as string;
+
+	const current = (
+		await $`git -C ${cwd} branch --show-current`.quiet().nothrow()
+	).stdout
+		.toString()
+		.trim();
+	return current.length ? current : "main";
 }
 
 export async function readRepoPackageUrl(
