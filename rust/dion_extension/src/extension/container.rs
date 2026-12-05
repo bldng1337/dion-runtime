@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -61,21 +62,56 @@ pub(crate) struct NetworkPermissionCache {
     denied: HashSet<String>,
 }
 
+/// Whether `host` names this device or the local network, judged from the
+/// name alone. Private and shared (CGNAT, as used by Tailscale) ranges count:
+/// a prompt about them is as warranted as one about loopback.
 fn is_local_host(host: &str) -> bool {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    if host.eq_ignore_ascii_case("localhost") || host.to_ascii_lowercase().ends_with(".localhost") {
+    let host = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .trim_end_matches('.');
+    let lower = host.to_ascii_lowercase();
+    if lower == "localhost" || lower.ends_with(".localhost") {
         return true;
     }
-    match host.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => {
-            ip.is_loopback() || ip.is_link_local() || ip.is_unspecified()
-        }
-        Ok(std::net::IpAddr::V6(ip)) => {
+    host.parse::<IpAddr>().is_ok_and(is_local_ip)
+}
+
+fn is_local_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => is_local_ipv4(ip),
+        IpAddr::V6(ip) => {
             if let Some(mapped) = ip.to_ipv4_mapped() {
-                return mapped.is_loopback() || mapped.is_link_local() || mapped.is_unspecified();
+                return is_local_ipv4(mapped);
             }
-            ip.is_loopback() || ip.is_unspecified() || (ip.segments()[0] & 0xffc0) == 0xfe80
+            let first = ip.segments()[0];
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || (first & 0xffc0) == 0xfe80
+                || (first & 0xfe00) == 0xfc00
         }
+    }
+}
+
+fn is_local_ipv4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_private()
+        || (a == 100 && (b & 0xc0) == 64)
+}
+
+/// Whether any address `host` resolves to is local. Names like
+/// `127.0.0.1.nip.io` look remote but are not. The connection later
+/// resolves the name again, so a name that switches answers in between is
+/// not caught; this closes the static cases.
+async fn resolves_to_local(host: &str, port: u16) -> bool {
+    if host.parse::<IpAddr>().is_ok() || host.starts_with('[') {
+        return false;
+    }
+    match tokio::net::lookup_host((host, port)).await {
+        Ok(mut addrs) => addrs.any(|addr| is_local_ip(addr.ip())),
         Err(_) => false,
     }
 }
@@ -88,7 +124,8 @@ impl InnerExtension {
         let host = url
             .host_str()
             .ok_or_else(|| anyhow!("URL has no host: {url}"))?;
-        if is_local_host(host) {
+        let port = url.port_or_known_default().unwrap_or(80);
+        if is_local_host(host) || resolves_to_local(host, port).await {
             if !self.ensure_local_network_permission(host).await? {
                 bail!("Network permission for {host} was denied");
             }
@@ -113,7 +150,7 @@ impl InnerExtension {
             .request_permission(
                 &permission,
                 Some(format!(
-                    "Extension \"{ext_name}\" wants to access {host} on this device"
+                    "Extension \"{ext_name}\" wants to access {host} on this device or your local network"
                 )),
             )
             .await?;
@@ -724,5 +761,51 @@ impl Extension for DionExtension {
             .await
             .ok();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_hosts() {
+        for host in [
+            "localhost",
+            "localhost.",
+            "a.localhost",
+            "127.0.0.1",
+            "[::1]",
+            "[::ffff:127.0.0.1]",
+            "10.0.0.5",
+            "172.16.3.4",
+            "192.168.1.1",
+            "100.100.1.1",
+            "169.254.1.1",
+            "[fd00::1]",
+            "[fe80::1]",
+            "0.0.0.0",
+        ] {
+            assert!(is_local_host(host), "{host}");
+        }
+    }
+
+    #[test]
+    fn remote_hosts() {
+        for host in [
+            "example.com",
+            "8.8.8.8",
+            "172.32.0.1",
+            "100.128.0.1",
+            "[2001:db8::1]",
+        ] {
+            assert!(!is_local_host(host), "{host}");
+        }
+    }
+
+    #[tokio::test]
+    async fn names_resolving_to_loopback_are_local() {
+        assert!(resolves_to_local("localhost", 80).await);
+        assert!(!resolves_to_local("127.0.0.1", 80).await);
     }
 }
