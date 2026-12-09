@@ -1,3 +1,4 @@
+use crate::frb_generated::RustAutoOpaque;
 use flutter_rust_bridge::frb;
 use tokio_util::sync::CancellationToken;
 
@@ -36,5 +37,15 @@ impl From<CancellationToken> for CancelToken {
 impl From<CancelToken> for CancellationToken {
     fn from(cancel_token: CancelToken) -> Self {
         cancel_token.token
+    }
+}
+
+#[frb(ignore)]
+pub(crate) async fn shared_token(
+    token: Option<RustAutoOpaque<CancelToken>>,
+) -> Option<CancellationToken> {
+    match token {
+        Some(token) => Some(token.read().await.token.clone()),
+        None => None,
     }
 }

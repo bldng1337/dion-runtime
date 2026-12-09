@@ -711,7 +711,7 @@ fn wire__crate__api__extension__ProxyExtension_browse_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -823,7 +823,7 @@ fn wire__crate__api__extension__ProxyExtension_detail_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -886,7 +886,7 @@ fn wire__crate__api__extension__ProxyExtension_event_impl(
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProxyExtension>,
             >>::sse_decode(&mut deserializer);
             let api_event = <dion_runtime::data::action::EventData>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -1346,24 +1346,34 @@ fn wire__crate__api__extension__ProxyExtension_grant_permissions_impl(
 }
 fn wire__crate__api__extension__ProxyExtension_handle_url_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    that: impl CstDecode<
-        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProxyExtension>>,
-    >,
-    url: impl CstDecode<String>,
-    token: impl CstDecode<Option<CancelToken>>,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::DcoCodec, _, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "ProxyExtension_handle_url",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let api_that = that.cst_decode();
-            let api_url = url.cst_decode();
-            let api_token = token.cst_decode();
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueNom<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProxyExtension>,
+            >>::sse_decode(&mut deserializer);
+            let api_url = <String>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
+            deserializer.end();
             move |context| async move {
-                transform_result_dco::<_, _, flutter_rust_bridge::for_generated::anyhow::Error>(
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
                     (move || async move {
                         let mut api_that_guard = None;
                         let decode_indices_ =
@@ -1631,7 +1641,7 @@ fn wire__crate__api__extension__ProxyExtension_map_entry_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -1699,7 +1709,7 @@ fn wire__crate__api__extension__ProxyExtension_map_source_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -1888,7 +1898,7 @@ fn wire__crate__api__extension__ProxyExtension_on_entry_activity_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -1957,7 +1967,7 @@ fn wire__crate__api__extension__ProxyExtension_refresh_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -2331,7 +2341,7 @@ fn wire__crate__api__extension__ProxyExtension_search_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -2514,7 +2524,7 @@ fn wire__crate__api__extension__ProxyExtension_source_impl(
                 String,
                 dion_runtime::data::settings::Setting,
             >>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -2634,7 +2644,7 @@ fn wire__crate__api__extension__ProxyExtension_validate_impl(
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProxyExtension>,
             >>::sse_decode(&mut deserializer);
             let api_account = <dion_runtime::data::auth::Account>::sse_decode(&mut deserializer);
-            let api_token = <Option<CancelToken>>::sse_decode(&mut deserializer);
+            let api_token = <Option<RustAutoOpaqueNom<CancelToken>>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
@@ -4559,6 +4569,16 @@ impl SseDecode for flutter_rust_bridge::for_generated::anyhow::Error {
     }
 }
 
+impl SseDecode for RustAutoOpaqueNom<CancelToken> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueNom<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_explicit_decode(inner);
+    }
+}
+
 impl SseDecode for CancelToken {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6463,6 +6483,17 @@ impl SseDecode for dion_runtime::data::source::MixedContent {
     }
 }
 
+impl SseDecode for Option<RustAutoOpaqueNom<CancelToken>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<RustAutoOpaqueNom<CancelToken>>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<std::collections::HashMap<String, String>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6481,17 +6512,6 @@ impl SseDecode for Option<String> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<String>::sse_decode(deserializer));
-        } else {
-            return None;
-        }
-    }
-}
-
-impl SseDecode for Option<CancelToken> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        if (<bool>::sse_decode(deserializer)) {
-            return Some(<CancelToken>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -9692,6 +9712,13 @@ impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
     }
 }
 
+impl SseEncode for RustAutoOpaqueNom<CancelToken> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<CancelToken>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_explicit_encode(self), serializer);
+    }
+}
+
 impl SseEncode for CancelToken {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11279,6 +11306,16 @@ impl SseEncode for dion_runtime::data::source::MixedContent {
     }
 }
 
+impl SseEncode for Option<RustAutoOpaqueNom<CancelToken>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <RustAutoOpaqueNom<CancelToken>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<std::collections::HashMap<String, String>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11295,16 +11332,6 @@ impl SseEncode for Option<String> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
-        }
-    }
-}
-
-impl SseEncode for Option<CancelToken> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <bool>::sse_encode(self.is_some(), serializer);
-        if let Some(value) = self {
-            <CancelToken>::sse_encode(value, serializer);
         }
     }
 }
@@ -12512,13 +12539,6 @@ mod io {
         fn cst_decode(self) -> Box<dion_runtime::data::action::Action> {
             let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
             CstDecode::<dion_runtime::data::action::Action>::cst_decode(*wrap).into()
-        }
-    }
-    impl CstDecode<CancelToken> for *mut usize {
-        // Codec=Cst (C-struct based), see doc to use other codecs
-        fn cst_decode(self) -> CancelToken {
-            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
-            CstDecode::<CancelToken>::cst_decode(*wrap).into()
         }
     }
     impl CstDecode<chrono::DateTime<chrono::Utc>> for *mut i64 {
@@ -15020,11 +15040,16 @@ mod io {
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_rdion_runtime_wire__crate__api__extension__ProxyExtension_handle_url(
         port_: i64,
-        that: usize,
-        url: *mut wire_cst_list_prim_u_8_strict,
-        token: *mut usize,
+        ptr_: *mut u8,
+        rust_vec_len_: i32,
+        data_len_: i32,
     ) {
-        wire__crate__api__extension__ProxyExtension_handle_url_impl(port_, that, url, token)
+        wire__crate__api__extension__ProxyExtension_handle_url_impl(
+            port_,
+            ptr_,
+            rust_vec_len_,
+            data_len_,
+        )
     }
 
     #[unsafe(no_mangle)]
@@ -15593,13 +15618,6 @@ mod io {
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_rdion_runtime_cst_new_box_action() -> *mut wire_cst_action {
         flutter_rust_bridge::for_generated::new_leak_box_ptr(wire_cst_action::new_with_null_ptr())
-    }
-
-    #[unsafe(no_mangle)]
-    pub extern "C" fn frbgen_rdion_runtime_cst_new_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerCancelToken(
-        value: usize,
-    ) -> *mut usize {
-        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
     }
 
     #[unsafe(no_mangle)]

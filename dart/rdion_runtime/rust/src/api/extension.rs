@@ -1,7 +1,8 @@
-use crate::api::cancel::CancelToken;
+use crate::api::cancel::{shared_token, CancelToken};
 use crate::api::client::*;
 use crate::api::ext_wrap::WrapperAdapter;
 use crate::api::ext_wrap::WrapperExtension;
+use crate::frb_generated::RustAutoOpaque;
 use anyhow::Result;
 
 use dion_extension::extension_manager::DionExtensionAdapter;
@@ -178,11 +179,11 @@ impl ProxyExtension {
     pub async fn event(
         &self,
         event: EventData,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<Option<EventResult>> {
         self.inner
             .inner
-            .event(event, token.map(|token| token.into()))
+            .event(event, shared_token(token).await)
             .await
     }
 
@@ -190,11 +191,11 @@ impl ProxyExtension {
     pub async fn validate(
         &self,
         account: Account,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<Option<Account>> {
         self.inner
             .inner
-            .validate(account, token.map(|token| token.into()))
+            .validate(account, shared_token(token).await)
             .await
     }
 
@@ -204,11 +205,11 @@ impl ProxyExtension {
         &self,
         page: i32,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<EntryListResult> {
         self.inner
             .inner
-            .browse(page, settings, token.map(|token| token.into()))
+            .browse(page, settings, shared_token(token).await)
             .await
     }
 
@@ -218,18 +219,23 @@ impl ProxyExtension {
         page: i32,
         filter: String,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<EntryListResult> {
         self.inner
             .inner
-            .search(page, filter, settings, token.map(|token| token.into()))
+            .search(page, filter, settings, shared_token(token).await)
             .await
     }
 
-    pub async fn handle_url(&self, url: String, token: Option<CancelToken>) -> Result<bool> {
+    #[frb(serialize)]
+    pub async fn handle_url(
+        &self,
+        url: String,
+        token: Option<RustAutoOpaque<CancelToken>>,
+    ) -> Result<bool> {
         self.inner
             .inner
-            .handle_url(url, token.map(|token| token.into()))
+            .handle_url(url, shared_token(token).await)
             .await
     }
 
@@ -238,11 +244,11 @@ impl ProxyExtension {
         &self,
         entryid: EntryId,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<EntryDetailedResult> {
         self.inner
             .inner
-            .detail(entryid, settings, token.map(|token| token.into()))
+            .detail(entryid, settings, shared_token(token).await)
             .await
     }
 
@@ -251,11 +257,11 @@ impl ProxyExtension {
         &self,
         entry: EntryDetailed,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<EntryDetailedResult> {
         self.inner
             .inner
-            .refresh(entry, settings, token.map(|token| token.into()))
+            .refresh(entry, settings, shared_token(token).await)
             .await
     }
 
@@ -264,11 +270,11 @@ impl ProxyExtension {
         &self,
         epid: EpisodeId,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<SourceResult> {
         self.inner
             .inner
-            .source(epid, settings, token.map(|token| token.into()))
+            .source(epid, settings, shared_token(token).await)
             .await
     }
 
@@ -278,11 +284,11 @@ impl ProxyExtension {
         &self,
         entry: EntryDetailed,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<EntryDetailedResult> {
         self.inner
             .inner
-            .map_entry(entry, settings, token.map(|token| token.into()))
+            .map_entry(entry, settings, shared_token(token).await)
             .await
     }
 
@@ -292,11 +298,11 @@ impl ProxyExtension {
         activity: EntryActivity,
         entry: EntryDetailed,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<()> {
         self.inner
             .inner
-            .on_entry_activity(activity, entry, settings, token.map(|token| token.into()))
+            .on_entry_activity(activity, entry, settings, shared_token(token).await)
             .await
     }
 
@@ -307,11 +313,11 @@ impl ProxyExtension {
         source: Source,
         epid: EpisodeId,
         settings: HashMap<String, Setting>,
-        token: Option<CancelToken>,
+        token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<SourceResult> {
         self.inner
             .inner
-            .map_source(source, epid, settings, token.map(|token| token.into()))
+            .map_source(source, epid, settings, shared_token(token).await)
             .await
     }
 
