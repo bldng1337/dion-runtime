@@ -54,7 +54,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueNom,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -24715756;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -76688502;
 
 // Section: executor
 
@@ -3079,6 +3079,31 @@ fn wire__crate__api__proxy__resolve_proxy_url_impl(
         },
     )
 }
+fn wire__crate__api__runtime_log_stream_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    sink: impl CstDecode<
+        StreamSink<crate::api::RuntimeLogRecord, flutter_rust_bridge::for_generated::DcoCodec>,
+    >,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "runtime_log_stream",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let api_sink = sink.cst_decode();
+            move |context| {
+                transform_result_dco::<_, _, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok({
+                        crate::api::runtime_log_stream(api_sink);
+                    })?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__set_runtime_log_level_impl(
     level: impl CstDecode<String>,
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
@@ -4720,6 +4745,16 @@ impl SseDecode for std::collections::HashSet<dion_runtime::data::source::SourceT
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <Vec<dion_runtime::data::source::SourceType>>::sse_decode(deserializer);
         return inner.into_iter().collect();
+    }
+}
+
+impl SseDecode
+    for StreamSink<crate::api::RuntimeLogRecord, flutter_rust_bridge::for_generated::DcoCodec>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <String>::sse_decode(deserializer);
+        return StreamSink::deserialize(inner);
     }
 }
 
@@ -7034,6 +7069,20 @@ impl SseDecode for dion_runtime::data::source::Row {
     }
 }
 
+impl SseDecode for crate::api::RuntimeLogRecord {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_level = <String>::sse_decode(deserializer);
+        let mut var_target = <String>::sse_decode(deserializer);
+        let mut var_message = <String>::sse_decode(deserializer);
+        return crate::api::RuntimeLogRecord {
+            level: var_level,
+            target: var_target,
+            message: var_message,
+        };
+    }
+}
+
 impl SseDecode for dion_runtime::data::settings::Setting {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9110,6 +9159,25 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::source::Ro
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::RuntimeLogRecord {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.level.into_into_dart().into_dart(),
+            self.target.into_into_dart().into_dart(),
+            self.message.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::RuntimeLogRecord {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::RuntimeLogRecord>
+    for crate::api::RuntimeLogRecord
+{
+    fn into_into_dart(self) -> crate::api::RuntimeLogRecord {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::settings::Setting> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -9799,6 +9867,15 @@ impl SseEncode for std::collections::HashSet<dion_runtime::data::source::SourceT
             self.into_iter().collect(),
             serializer,
         );
+    }
+}
+
+impl SseEncode
+    for StreamSink<crate::api::RuntimeLogRecord, flutter_rust_bridge::for_generated::DcoCodec>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        unimplemented!("")
     }
 }
 
@@ -11691,6 +11768,15 @@ impl SseEncode for dion_runtime::data::source::Row {
     }
 }
 
+impl SseEncode for crate::api::RuntimeLogRecord {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.level, serializer);
+        <String>::sse_encode(self.target, serializer);
+        <String>::sse_encode(self.message, serializer);
+    }
+}
+
 impl SseEncode for dion_runtime::data::settings::Setting {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -12281,6 +12367,20 @@ mod io {
         fn cst_decode(self) -> std::collections::HashSet<dion_runtime::data::source::SourceType> {
             let vec: Vec<dion_runtime::data::source::SourceType> = self.cst_decode();
             vec.into_iter().collect()
+        }
+    }
+    impl
+        CstDecode<
+            StreamSink<crate::api::RuntimeLogRecord, flutter_rust_bridge::for_generated::DcoCodec>,
+        > for *mut wire_cst_list_prim_u_8_strict
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> StreamSink<crate::api::RuntimeLogRecord, flutter_rust_bridge::for_generated::DcoCodec>
+        {
+            let raw: String = self.cst_decode();
+            StreamSink::deserialize(raw)
         }
     }
     impl CstDecode<String> for *mut wire_cst_list_prim_u_8_strict {
@@ -13653,6 +13753,16 @@ mod io {
             }
         }
     }
+    impl CstDecode<crate::api::RuntimeLogRecord> for wire_cst_runtime_log_record {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::RuntimeLogRecord {
+            crate::api::RuntimeLogRecord {
+                level: self.level.cst_decode(),
+                target: self.target.cst_decode(),
+                message: self.message.cst_decode(),
+            }
+        }
+    }
     impl CstDecode<dion_runtime::data::settings::Setting> for wire_cst_setting {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> dion_runtime::data::settings::Setting {
@@ -14443,6 +14553,20 @@ mod io {
         }
     }
     impl Default for wire_cst_row {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_runtime_log_record {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                level: core::ptr::null_mut(),
+                target: core::ptr::null_mut(),
+                message: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_runtime_log_record {
         fn default() -> Self {
             Self::new_with_null_ptr()
         }
@@ -15310,6 +15434,14 @@ mod io {
         url: *mut wire_cst_list_prim_u_8_strict,
     ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
         wire__crate__api__proxy__resolve_proxy_url_impl(url)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_rdion_runtime_wire__crate__api__runtime_log_stream(
+        port_: i64,
+        sink: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__runtime_log_stream_impl(port_, sink)
     }
 
     #[unsafe(no_mangle)]
@@ -17003,6 +17135,13 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_row {
         cells: *mut wire_cst_list_paragraph,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_runtime_log_record {
+        level: *mut wire_cst_list_prim_u_8_strict,
+        target: *mut wire_cst_list_prim_u_8_strict,
+        message: *mut wire_cst_list_prim_u_8_strict,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

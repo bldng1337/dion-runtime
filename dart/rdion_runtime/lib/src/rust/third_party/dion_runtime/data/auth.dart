@@ -66,6 +66,8 @@ sealed class AuthCreds with _$AuthCreds {
   const factory AuthCreds.oAuth({
     required String accessToken,
     String? refreshToken,
+
+    /// Unix time in seconds.
     int? expiresAt,
   }) = AuthCreds_OAuth;
 }

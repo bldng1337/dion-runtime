@@ -196,6 +196,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Set<SourceType> dco_decode_Set_source_type_None(dynamic raw);
 
   @protected
+  RustStreamSink<RuntimeLogRecord> dco_decode_StreamSink_runtime_log_record_Dco(
+      dynamic raw);
+
+  @protected
   String dco_decode_String(dynamic raw);
 
   @protected
@@ -683,6 +687,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Row dco_decode_row(dynamic raw);
 
   @protected
+  RuntimeLogRecord dco_decode_runtime_log_record(dynamic raw);
+
+  @protected
   Setting dco_decode_setting(dynamic raw);
 
   @protected
@@ -864,6 +871,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Set<SourceType> sse_decode_Set_source_type_None(SseDeserializer deserializer);
+
+  @protected
+  RustStreamSink<RuntimeLogRecord> sse_decode_StreamSink_runtime_log_record_Dco(
+      SseDeserializer deserializer);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -1396,6 +1407,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Row sse_decode_row(SseDeserializer deserializer);
 
   @protected
+  RuntimeLogRecord sse_decode_runtime_log_record(SseDeserializer deserializer);
+
+  @protected
   Setting sse_decode_setting(SseDeserializer deserializer);
 
   @protected
@@ -1536,6 +1550,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       Set<SourceType> raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return cst_encode_list_source_type(raw.toList());
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict>
+      cst_encode_StreamSink_runtime_log_record_Dco(
+          RustStreamSink<RuntimeLogRecord> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_String(raw.setupAndSerialize(
+        codec: DcoCodec(
+      decodeSuccessData: dco_decode_runtime_log_record,
+      decodeErrorData: dco_decode_AnyhowException,
+    )));
   }
 
   @protected
@@ -3303,6 +3329,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   }
 
   @protected
+  void cst_api_fill_to_wire_runtime_log_record(
+      RuntimeLogRecord apiObj, wire_cst_runtime_log_record wireObj) {
+    wireObj.level = cst_encode_String(apiObj.level);
+    wireObj.target = cst_encode_String(apiObj.target);
+    wireObj.message = cst_encode_String(apiObj.message);
+  }
+
+  @protected
   void cst_api_fill_to_wire_setting(Setting apiObj, wire_cst_setting wireObj) {
     wireObj.label = cst_encode_String(apiObj.label);
     cst_api_fill_to_wire_setting_value(apiObj.value, wireObj.value);
@@ -3796,6 +3830,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_Set_source_type_None(
       Set<SourceType> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_StreamSink_runtime_log_record_Dco(
+      RustStreamSink<RuntimeLogRecord> self, SseSerializer serializer);
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -4361,6 +4399,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_row(Row self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_runtime_log_record(
+      RuntimeLogRecord self, SseSerializer serializer);
 
   @protected
   void sse_encode_setting(Setting self, SseSerializer serializer);
@@ -5906,6 +5948,23 @@ class RustLibWire implements BaseWire {
           WireSyncRust2DartDco Function(
             ffi.Pointer<wire_cst_list_prim_u_8_strict>,
           )>();
+
+  void wire__crate__api__runtime_log_stream(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> sink,
+  ) {
+    return _wire__crate__api__runtime_log_stream(port_, sink);
+  }
+
+  late final _wire__crate__api__runtime_log_streamPtr = _lookup<
+      ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )>>('frbgen_rdion_runtime_wire__crate__api__runtime_log_stream');
+  late final _wire__crate__api__runtime_log_stream =
+      _wire__crate__api__runtime_log_streamPtr.asFunction<
+          void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)>();
 
   WireSyncRust2DartDco wire__crate__api__set_runtime_log_level(
     ffi.Pointer<wire_cst_list_prim_u_8_strict> level,
@@ -8270,6 +8329,14 @@ final class wire_cst_remote_extension_result extends ffi.Struct {
   external ffi.Pointer<ffi.Bool> hasnext;
 
   external ffi.Pointer<ffi.Int32> length;
+}
+
+final class wire_cst_runtime_log_record extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> level;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> target;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> message;
 }
 
 final class wire_cst_Source_Epub extends ffi.Struct {

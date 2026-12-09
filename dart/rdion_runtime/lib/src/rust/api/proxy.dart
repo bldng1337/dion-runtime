@@ -8,9 +8,5 @@ import 'dart:convert';
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Resolves a `proxy://` URL handed out by an extension to the `http://` URL
-/// its proxy serves on in this process; any other URL is returned unchanged.
-/// Resolve right before handing a URL to a player or HTTP client and keep the
-/// `proxy://` form for storage, as the proxy port changes on every start.
 String resolveProxyUrl({required String url}) =>
     RustLib.instance.api.crateApiProxyResolveProxyUrl(url: url);

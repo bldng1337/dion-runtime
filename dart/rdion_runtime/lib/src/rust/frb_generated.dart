@@ -86,7 +86,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -24715756;
+  int get rustContentHash => -76688502;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -334,6 +334,8 @@ abstract class RustLibApi extends BaseApi {
       dionRuntimeDataExtensionRepoRemoteExtensionResultDefault();
 
   String crateApiProxyResolveProxyUrl({required String url});
+
+  Stream<RuntimeLogRecord> crateApiRuntimeLogStream();
 
   bool crateApiSetRuntimeLogLevel({required String level});
 
@@ -2368,6 +2370,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Stream<RuntimeLogRecord> crateApiRuntimeLogStream() {
+    final sink = RustStreamSink<RuntimeLogRecord>();
+    unawaited(handler.executeNormal(NormalTask(
+      callFfi: (port_) {
+        var arg0 = cst_encode_StreamSink_runtime_log_record_Dco(sink);
+        return wire.wire__crate__api__runtime_log_stream(port_, arg0);
+      },
+      codec: DcoCodec(
+        decodeSuccessData: dco_decode_unit,
+        decodeErrorData: null,
+      ),
+      constMeta: kCrateApiRuntimeLogStreamConstMeta,
+      argValues: [sink],
+      apiImpl: this,
+    )));
+    return sink.stream;
+  }
+
+  TaskConstMeta get kCrateApiRuntimeLogStreamConstMeta => const TaskConstMeta(
+        debugName: "runtime_log_stream",
+        argNames: ["sink"],
+      );
+
+  @override
   bool crateApiSetRuntimeLogLevel({required String level}) {
     return handler.executeSync(SyncTask(
       callFfi: () {
@@ -3069,6 +3095,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Set<SourceType> dco_decode_Set_source_type_None(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return Set.from(dco_decode_list_source_type(raw));
+  }
+
+  @protected
+  RustStreamSink<RuntimeLogRecord> dco_decode_StreamSink_runtime_log_record_Dco(
+      dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
   }
 
   @protected
@@ -4656,6 +4689,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RuntimeLogRecord dco_decode_runtime_log_record(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return RuntimeLogRecord(
+      level: dco_decode_String(arr[0]),
+      target: dco_decode_String(arr[1]),
+      message: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
   Setting dco_decode_setting(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -5165,6 +5211,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_source_type(deserializer);
     return Set.from(inner);
+  }
+
+  @protected
+  RustStreamSink<RuntimeLogRecord> sse_decode_StreamSink_runtime_log_record_Dco(
+      SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
   }
 
   @protected
@@ -7163,6 +7216,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RuntimeLogRecord sse_decode_runtime_log_record(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_level = sse_decode_String(deserializer);
+    var var_target = sse_decode_String(deserializer);
+    var var_message = sse_decode_String(deserializer);
+    return RuntimeLogRecord(
+        level: var_level, target: var_target, message: var_message);
+  }
+
+  @protected
   Setting sse_decode_setting(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_label = sse_decode_String(deserializer);
@@ -7988,6 +8051,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       Set<SourceType> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_source_type(self.toList(), serializer);
+  }
+
+  @protected
+  void sse_encode_StreamSink_runtime_log_record_Dco(
+      RustStreamSink<RuntimeLogRecord> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+        self.setupAndSerialize(
+            codec: DcoCodec(
+          decodeSuccessData: dco_decode_runtime_log_record,
+          decodeErrorData: dco_decode_AnyhowException,
+        )),
+        serializer);
   }
 
   @protected
@@ -9762,6 +9838,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_row(Row self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_paragraph(self.cells, serializer);
+  }
+
+  @protected
+  void sse_encode_runtime_log_record(
+      RuntimeLogRecord self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.level, serializer);
+    sse_encode_String(self.target, serializer);
+    sse_encode_String(self.message, serializer);
   }
 
   @protected

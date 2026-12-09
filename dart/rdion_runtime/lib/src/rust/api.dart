@@ -8,8 +8,40 @@ import 'dart:convert';
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Sets the most verbose level the runtime logs: `off`, `error`, `warn`,
-/// `info`, `debug` or `trace` (case-insensitive). Returns false for any
-/// other value and leaves the level unchanged.
+// These functions are ignored because they are not marked as `pub`: `forward_record`
+
+/// Forwards every runtime log record (extension load failures, proxy errors,
+/// ...) to Dart instead of stderr. A later call replaces the earlier stream.
+Stream<RuntimeLogRecord> runtimeLogStream() =>
+    RustLib.instance.api.crateApiRuntimeLogStream();
+
 bool setRuntimeLogLevel({required String level}) =>
     RustLib.instance.api.crateApiSetRuntimeLogLevel(level: level);
+
+/// A runtime log record forwarded to Dart by [runtime_log_stream].
+class RuntimeLogRecord {
+  /// `error`, `warn`, `info`, `debug` or `trace`.
+  final String level;
+
+  /// The module path that emitted the record.
+  final String target;
+  final String message;
+
+  const RuntimeLogRecord({
+    required this.level,
+    required this.target,
+    required this.message,
+  });
+
+  @override
+  int get hashCode => level.hashCode ^ target.hashCode ^ message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RuntimeLogRecord &&
+          runtimeType == other.runtimeType &&
+          level == other.level &&
+          target == other.target &&
+          message == other.message;
+}

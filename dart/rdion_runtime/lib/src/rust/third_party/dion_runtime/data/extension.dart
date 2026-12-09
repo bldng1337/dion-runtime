@@ -13,6 +13,7 @@ import 'source.dart';
 part 'extension.freezed.dart';
 
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `hash`, `hash`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `merge_extension_types`
 
 /// flutter_rust_bridge:non_opaque
 /// flutter_rust_bridge:unignore

@@ -464,6 +464,8 @@ class AuthCreds_OAuth extends AuthCreds {
 
   final String accessToken;
   final String? refreshToken;
+
+  /// Unix time in seconds.
   final int? expiresAt;
 
   /// Create a copy of AuthCreds
