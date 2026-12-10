@@ -736,7 +736,7 @@ object AndroidMihonBridge {
                 try {
                     // Try ChildFirstPathClassLoader first (preferred for extensions)
                     ChildFirstPathClassLoader(jarPath, null, getContext().classLoader)
-                } catch (_: LinkageError) {
+                } catch (e: LinkageError) {
                     logger.warn(e) { "ChildFirstPathClassLoader failed, falling back to PathClassLoader" }
                     // Fallback to standard PathClassLoader
                     PathClassLoader(jarPath, getContext().classLoader)
@@ -765,7 +765,7 @@ object AndroidMihonBridge {
                                 "Extension class is not a Source, SourceFactory, or AnimeSourceFactory: ${instance.javaClass}"
                             )
                         }
-                    } catch (_: LinkageError) {
+                    } catch (e: LinkageError) {
                         // Fallback to standard PathClassLoader for this class
                         logger.warn(e) { "ChildFirstPathClassLoader failed for $trimmed, trying PathClassLoader fallback" }
                         val fallBackClassLoader = PathClassLoader(jarPath, getContext().classLoader)
