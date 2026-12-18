@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rdion_runtime/rdion_runtime.dart' as rdion;
 
 import 'playground.dart';
