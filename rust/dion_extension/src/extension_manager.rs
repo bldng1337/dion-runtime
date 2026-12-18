@@ -28,9 +28,9 @@ fn validate_id(id: &str) -> Result<()> {
         || id.contains('/')
         || id.contains('\\')
         || id.contains(':')
-        || id.chars().any(|c| {
-            c.is_control() || matches!(c, '?' | '#' | '*' | '|' | '<' | '>' | '"' | '%')
-        })
+        || id
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '?' | '#' | '*' | '|' | '<' | '>' | '"' | '%'))
         || id.starts_with('.')
         || id.ends_with('.')
         || id.trim() != id

@@ -22,7 +22,7 @@ mod tests {
 
     use anyhow::{Result, bail};
     use dion_runtime::client_data::{AdapterClient, ExtensionClient};
-    use dion_runtime::data::action::Action;
+    use dion_runtime::data::action::{Action, EventData};
     use dion_runtime::data::activity::EntryActivity;
     use dion_runtime::data::extension::ExtensionData;
     use dion_runtime::data::permission::Permission;
@@ -436,6 +436,404 @@ mod tests {
             assert_eq!(after, "2.0.0");
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn trigger_doing_doaction_survives_a_delayed_permission_prompt() -> Result<()> {
+        struct PromptingAdapter {
+            path: String,
+            reply: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<bool>>>,
+            actions: std::sync::Arc<std::sync::Mutex<Vec<Action>>>,
+        }
+
+        #[async_trait::async_trait()]
+        impl AdapterClient for PromptingAdapter {
+            async fn get_extension_client(
+                &self,
+                _extension: ExtensionData,
+            ) -> Result<Box<dyn ExtensionClient>> {
+                Ok(Box::new(PromptingClient {
+                    path: self.path.clone(),
+                    reply: std::sync::Mutex::new(self.reply.lock().unwrap().take()),
+                    actions: self.actions.clone(),
+                }))
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        #[derive(Debug)]
+        struct PromptingClient {
+            path: String,
+            reply: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<bool>>>,
+            actions: std::sync::Arc<std::sync::Mutex<Vec<Action>>>,
+        }
+
+        #[async_trait::async_trait()]
+        impl ExtensionClient for PromptingClient {
+            async fn load_data(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn set_entry_setting(
+                &self,
+                _entry: EntryId,
+                _key: String,
+                _value: SettingValue,
+            ) -> Result<()> {
+                Ok(())
+            }
+
+            async fn store_data(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn load_data_secure(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn store_data_secure(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn do_action(&self, action: &Action) -> Result<()> {
+                self.actions.lock().unwrap().push(action.clone());
+                Ok(())
+            }
+
+            async fn store_set(&self, _key: &str, _value: serde_json::Value) -> Result<()> {
+                Ok(())
+            }
+
+            async fn request_permission(
+                &self,
+                _permission: &Permission,
+                _msg: Option<String>,
+            ) -> Result<bool> {
+                let reply = self.reply.lock().unwrap().take();
+                match reply {
+                    Some(reply) => Ok(reply.await.unwrap_or(false)),
+                    None => Ok(true),
+                }
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        let dir =
+            std::env::temp_dir().join(format!("dion-prompt-{}-{}", std::process::id(), line!()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+
+        // The extension mimics novellist: the trigger writes a signal, then
+        // does a Nav action, which prompts for the ActionPopup permission.
+        let code = r#"
+import { doAction } from "action";
+import { set } from "store";
+
+export default class {
+    async load() {}
+    async mapEntry(entry) {
+        return { entry, settings: {} };
+    }
+    async onEvent(data) {
+        if (data.type === "Invoke" && data.handler === "navSearch") {
+            await set("query", "some query");
+            await doAction({
+                type: "Nav",
+                title: "Bind",
+                content: { type: "Text", text: "hi", style: null },
+            });
+        }
+        return undefined;
+    }
+}
+"#;
+        let manifest = serde_json::json!({
+            "id": "prompting",
+            "name": "prompting",
+            "url": "https://prompting.example",
+            "icon": "https://prompting.example/icon.png",
+            "nsfw": false,
+            "media_type": [],
+            "extension_type": [],
+            "version": "1.0.0",
+            "license": "MIT",
+            "api_version": "*",
+        });
+        let source = format!("//{manifest}\n{code}");
+
+        let (send_reply, reply) = tokio::sync::oneshot::channel::<bool>();
+        let actions: std::sync::Arc<std::sync::Mutex<Vec<Action>>> = Default::default();
+        let adapter = DionExtensionAdapter::new(Box::new(PromptingAdapter {
+            path: dir.to_string_lossy().into_owned(),
+            reply: std::sync::Mutex::new(Some(reply)),
+            actions: actions.clone(),
+        }))
+        .await?;
+
+        let mut extension = adapter.install_source(source).await?;
+        extension.set_enabled(true).await?;
+
+        // The host answers the prompt from another thread, like the user
+        // clicking Allow while the dialog has the extension waiting. The
+        // delay stays well under the test-mode PROMPT_TIMEOUT.
+        let click_allow = tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            send_reply.send(true).unwrap();
+        });
+
+        // The trigger event runs `doAction(Nav)`, which prompts for the
+        // ActionPopup permission and must finish once the host granted it.
+        tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            extension.event(
+                EventData::Invoke {
+                    handler: "navSearch".to_string(),
+                    payload: "{}".to_string(),
+                },
+                None,
+            ),
+        )
+        .await
+        .expect("trigger event never finished: the executor is stuck")?;
+        // Triggers return nothing; only the completion itself matters here.
+
+        click_allow.await.unwrap();
+        assert_eq!(
+            actions.lock().unwrap().len(),
+            1,
+            "the Nav action did not run"
+        );
+        assert!(
+            extension
+                .get_data()
+                .read()
+                .await
+                .permission
+                .has_permission(&Permission::ActionPopup)
+        );
+
+        // The executor must be free again: another entry's mapEntry completes.
+        tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            extension.map_entry(
+                EntryDetailed {
+                    id: EntryId {
+                        uid: "Some".to_string(),
+                        iddata: Default::default(),
+                    },
+                    poster: Default::default(),
+                    url: Default::default(),
+                    titles: Default::default(),
+                    author: Default::default(),
+                    ui: Default::default(),
+                    meta: Default::default(),
+                    media_type: Default::default(),
+                    status: Default::default(),
+                    description: Default::default(),
+                    language: Default::default(),
+                    cover: Default::default(),
+                    episodes: Default::default(),
+                    genres: Default::default(),
+                    rating: Default::default(),
+                    views: Default::default(),
+                    length: Default::default(),
+                },
+                Default::default(),
+                None,
+            ),
+        )
+        .await
+        .expect("queued map_entry never finished: the executor is stuck")?;
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
+    }
+
+    /// A host that never answers a permission prompt must not wedge the
+    /// extension's single JS executor forever: the task fails after
+    /// `PROMPT_TIMEOUT` and later tasks (other entries) still run.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn never_answered_permission_prompt_frees_the_executor() -> Result<()> {
+        struct SilentAdapter {
+            path: String,
+        }
+
+        #[async_trait::async_trait()]
+        impl AdapterClient for SilentAdapter {
+            async fn get_extension_client(
+                &self,
+                _extension: ExtensionData,
+            ) -> Result<Box<dyn ExtensionClient>> {
+                Ok(Box::new(SilentClient {
+                    path: self.path.clone(),
+                }))
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        #[derive(Debug)]
+        struct SilentClient {
+            path: String,
+        }
+
+        #[async_trait::async_trait()]
+        impl ExtensionClient for SilentClient {
+            async fn load_data(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn set_entry_setting(
+                &self,
+                _entry: EntryId,
+                _key: String,
+                _value: SettingValue,
+            ) -> Result<()> {
+                Ok(())
+            }
+
+            async fn store_data(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn load_data_secure(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn store_data_secure(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn do_action(&self, _action: &Action) -> Result<()> {
+                Ok(())
+            }
+
+            async fn store_set(&self, _key: &str, _value: serde_json::Value) -> Result<()> {
+                Ok(())
+            }
+
+            async fn request_permission(
+                &self,
+                _permission: &Permission,
+                _msg: Option<String>,
+            ) -> Result<bool> {
+                // The host dialog is stuck: the reply never arrives.
+                std::future::pending::<()>().await;
+                unreachable!()
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        let dir =
+            std::env::temp_dir().join(format!("dion-silent-{}-{}", std::process::id(), line!()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+
+        let code = r#"
+import { doAction } from "action";
+
+export default class {
+    async load() {}
+    async mapEntry(entry) {
+        return { entry, settings: {} };
+    }
+    async onEvent(data) {
+        if (data.type === "Invoke" && data.handler === "navSearch") {
+            await doAction({
+                type: "Nav",
+                title: "Bind",
+                content: { type: "Text", text: "hi", style: null },
+            });
+        }
+        return undefined;
+    }
+}
+"#;
+        let manifest = serde_json::json!({
+            "id": "silent",
+            "name": "silent",
+            "url": "https://silent.example",
+            "icon": "https://silent.example/icon.png",
+            "nsfw": false,
+            "media_type": [],
+            "extension_type": [],
+            "version": "1.0.0",
+            "license": "MIT",
+            "api_version": "*",
+        });
+        let source = format!("//{manifest}\n{code}");
+
+        let adapter = DionExtensionAdapter::new(Box::new(SilentAdapter {
+            path: dir.to_string_lossy().into_owned(),
+        }))
+        .await?;
+        let mut extension = adapter.install_source(source).await?;
+        extension.set_enabled(true).await?;
+
+        // The trigger waits on the never-answering prompt; it must error out
+        // on the (test-shortened) prompt timeout, not hang forever.
+        let stalled = extension.event(
+            EventData::Invoke {
+                handler: "navSearch".to_string(),
+                payload: "{}".to_string(),
+            },
+            None,
+        );
+        let resolved = tokio::time::timeout(std::time::Duration::from_secs(5), stalled)
+            .await
+            .expect("the stalled trigger did not time out: the executor is wedged")
+            .unwrap_err();
+        assert!(
+            resolved
+                .chain()
+                .any(|cause| cause.to_string().contains("got no answer")),
+            "unexpected error: {resolved:#}"
+        );
+
+        // The executor must be free again afterwards.
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            extension.map_entry(
+                EntryDetailed {
+                    id: EntryId {
+                        uid: "Some".to_string(),
+                        iddata: Default::default(),
+                    },
+                    poster: Default::default(),
+                    url: Default::default(),
+                    titles: Default::default(),
+                    author: Default::default(),
+                    ui: Default::default(),
+                    meta: Default::default(),
+                    media_type: Default::default(),
+                    status: Default::default(),
+                    description: Default::default(),
+                    language: Default::default(),
+                    cover: Default::default(),
+                    episodes: Default::default(),
+                    genres: Default::default(),
+                    rating: Default::default(),
+                    views: Default::default(),
+                    length: Default::default(),
+                },
+                Default::default(),
+                None,
+            ),
+        )
+        .await
+        .expect("queued map_entry never finished: the executor is wedged")?;
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
     }
 
     fn setup_mock_server() -> MockServer {

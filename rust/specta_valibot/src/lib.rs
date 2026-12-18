@@ -242,7 +242,7 @@ fn object_datatype(
                 unflattened_fields.push(format!(
                     "{}: v.literal({})",
                     sanitise_key(tag),
-                    js_string(&type_name)
+                    js_string(type_name)
                 ));
             }
 

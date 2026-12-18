@@ -107,15 +107,25 @@ pub(crate) async fn ensure_action_permission(
         return Ok(());
     }
     let ext_name = ext.store.read().await.data.name.clone();
-    let granted = ext
-        .client
-        .request_permission(
+    // Timeout so we dont block the extension forever if the user never responds to the prompt.
+    let granted = match tokio::time::timeout(
+        crate::utils::PROMPT_TIMEOUT,
+        ext.client.request_permission(
             &permission,
             Some(format!(
                 "Extension \"{ext_name}\" wants to open dialogs and pages"
             )),
-        )
-        .await?;
+        ),
+    )
+    .await
+    {
+        Ok(Ok(granted)) => granted,
+        Ok(Err(err)) => return Err(err),
+        Err(_) => anyhow::bail!(
+            "the ActionPopup permission prompt got no answer within {:?}",
+            crate::utils::PROMPT_TIMEOUT
+        ),
+    };
     if !granted {
         anyhow::bail!("ActionPopup permission was denied");
     }

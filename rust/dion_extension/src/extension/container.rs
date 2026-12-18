@@ -205,18 +205,28 @@ impl InnerExtension {
         let (prompt_open, prompt) = watch::channel(());
         cache.inflight.insert(key.clone(), prompt);
         drop(cache);
-        let prompt = self
-            .client
-            .request_permission(&permission, Some(message))
-            .await;
-        let granted = match prompt {
-            Ok(granted) => granted,
-            Err(err) => {
+        // Timeout so we dont block the extension forever if the user never responds to the prompt.
+        let answered = tokio::time::timeout(
+            crate::utils::PROMPT_TIMEOUT,
+            self.client.request_permission(&permission, Some(message)),
+        )
+        .await;
+        let granted = match answered {
+            Ok(Ok(granted)) => granted,
+            Ok(Err(err)) => {
                 // Clean up so waiters and later requests are not stuck on a
                 // dead prompt.
                 self.permission_prompts.lock().await.inflight.remove(&key);
                 drop(prompt_open);
                 return Err(err);
+            }
+            Err(_) => {
+                self.permission_prompts.lock().await.inflight.remove(&key);
+                drop(prompt_open);
+                bail!(
+                    "the permission prompt for {key:?} got no answer within {:?}",
+                    crate::utils::PROMPT_TIMEOUT
+                );
             }
         };
         if granted {

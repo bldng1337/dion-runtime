@@ -36,6 +36,12 @@ pub(crate) fn error_to_reject_value(err: JsError, context: &mut Context) -> JsVa
         .unwrap_or_else(|err| JsValue::from(js_string!(err.to_string())))
 }
 
+#[cfg(not(test))]
+pub(crate) const PROMPT_TIMEOUT: Duration = Duration::from_secs(2 * 60);
+
+#[cfg(test)]
+pub(crate) const PROMPT_TIMEOUT: Duration = Duration::from_millis(500);
+
 /// Boilerplate shared by the JS modules that need to await Rust async work
 /// (permission prompts, file IO, ...) before resolving: enqueues a
 /// `NativeAsyncJob` whose future runs `work` with the live
