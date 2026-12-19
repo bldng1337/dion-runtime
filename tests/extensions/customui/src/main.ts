@@ -3,7 +3,7 @@
 import { Component } from "@dion-js/runtime-lib/component";
 import { FeedComponent } from "@dion-js/runtime-lib/feed";
 import { Signal, SignalStore } from "@dion-js/runtime-lib/signal";
-import { Trigger } from "@dion-js/runtime-lib/trigger";
+import { PeriodicTrigger, Trigger } from "@dion-js/runtime-lib/trigger";
 import {
 	Button,
 	Card,
@@ -130,6 +130,19 @@ export default class extends DionExtension implements EntryExtension {
 		toast: new Trigger<{ message: string }>("customui_toast", async (data) => {
 			await doAction(ShowToast(`Toast: ${data.message}`, "Info"));
 		}),
+		job: new PeriodicTrigger(
+			"customui_job",
+			{
+				label: "Demo job",
+				description: "Counts to two",
+				defaultIntervalHours: 6,
+			},
+			async (job) => {
+				await job.progress("Counting");
+				await job.progress("One of two", 0.5);
+				await job.progress("Counted to two", 1);
+			},
+		),
 	};
 
 	// --------------------------------------------------------------------------

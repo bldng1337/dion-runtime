@@ -110,6 +110,10 @@ pub enum SettingsUI {
     CustomUI {
         ui: CustomUI,
     },
+    Job {
+        trigger: String,
+        description: Option<String>,
+    },
 }
 
 /// flutter_rust_bridge:non_opaque

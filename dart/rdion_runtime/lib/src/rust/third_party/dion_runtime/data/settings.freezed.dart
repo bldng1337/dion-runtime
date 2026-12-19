@@ -560,6 +560,7 @@ extension SettingsUIPatterns on SettingsUI {
     TResult Function(SettingsUI_MultiDropdown value)? multiDropdown,
     TResult Function(SettingsUI_Directory value)? directory,
     TResult Function(SettingsUI_CustomUI value)? customUi,
+    TResult Function(SettingsUI_Job value)? job,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -576,6 +577,8 @@ extension SettingsUIPatterns on SettingsUI {
         return directory(_that);
       case SettingsUI_CustomUI() when customUi != null:
         return customUi(_that);
+      case SettingsUI_Job() when job != null:
+        return job(_that);
       case _:
         return orElse();
     }
@@ -602,6 +605,7 @@ extension SettingsUIPatterns on SettingsUI {
     required TResult Function(SettingsUI_MultiDropdown value) multiDropdown,
     required TResult Function(SettingsUI_Directory value) directory,
     required TResult Function(SettingsUI_CustomUI value) customUi,
+    required TResult Function(SettingsUI_Job value) job,
   }) {
     final _that = this;
     switch (_that) {
@@ -617,6 +621,8 @@ extension SettingsUIPatterns on SettingsUI {
         return directory(_that);
       case SettingsUI_CustomUI():
         return customUi(_that);
+      case SettingsUI_Job():
+        return job(_that);
     }
   }
 
@@ -640,6 +646,7 @@ extension SettingsUIPatterns on SettingsUI {
     TResult? Function(SettingsUI_MultiDropdown value)? multiDropdown,
     TResult? Function(SettingsUI_Directory value)? directory,
     TResult? Function(SettingsUI_CustomUI value)? customUi,
+    TResult? Function(SettingsUI_Job value)? job,
   }) {
     final _that = this;
     switch (_that) {
@@ -655,6 +662,8 @@ extension SettingsUIPatterns on SettingsUI {
         return directory(_that);
       case SettingsUI_CustomUI() when customUi != null:
         return customUi(_that);
+      case SettingsUI_Job() when job != null:
+        return job(_that);
       case _:
         return null;
     }
@@ -680,6 +689,7 @@ extension SettingsUIPatterns on SettingsUI {
     TResult Function(List<DropdownOption> options)? multiDropdown,
     TResult Function(bool write)? directory,
     TResult Function(CustomUI ui)? customUi,
+    TResult Function(String trigger, String? description)? job,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -696,6 +706,8 @@ extension SettingsUIPatterns on SettingsUI {
         return directory(_that.write);
       case SettingsUI_CustomUI() when customUi != null:
         return customUi(_that.ui);
+      case SettingsUI_Job() when job != null:
+        return job(_that.trigger, _that.description);
       case _:
         return orElse();
     }
@@ -722,6 +734,7 @@ extension SettingsUIPatterns on SettingsUI {
     required TResult Function(List<DropdownOption> options) multiDropdown,
     required TResult Function(bool write) directory,
     required TResult Function(CustomUI ui) customUi,
+    required TResult Function(String trigger, String? description) job,
   }) {
     final _that = this;
     switch (_that) {
@@ -737,6 +750,8 @@ extension SettingsUIPatterns on SettingsUI {
         return directory(_that.write);
       case SettingsUI_CustomUI():
         return customUi(_that.ui);
+      case SettingsUI_Job():
+        return job(_that.trigger, _that.description);
     }
   }
 
@@ -760,6 +775,7 @@ extension SettingsUIPatterns on SettingsUI {
     TResult? Function(List<DropdownOption> options)? multiDropdown,
     TResult? Function(bool write)? directory,
     TResult? Function(CustomUI ui)? customUi,
+    TResult? Function(String trigger, String? description)? job,
   }) {
     final _that = this;
     switch (_that) {
@@ -775,6 +791,8 @@ extension SettingsUIPatterns on SettingsUI {
         return directory(_that.write);
       case SettingsUI_CustomUI() when customUi != null:
         return customUi(_that.ui);
+      case SettingsUI_Job() when job != null:
+        return job(_that.trigger, _that.description);
       case _:
         return null;
     }
@@ -1164,6 +1182,78 @@ class _$SettingsUI_CustomUICopyWithImpl<$Res>
     return $CustomUICopyWith<$Res>(_self.ui, (value) {
       return _then(_self.copyWith(ui: value));
     });
+  }
+}
+
+/// @nodoc
+
+class SettingsUI_Job extends SettingsUI {
+  const SettingsUI_Job({required this.trigger, this.description}) : super._();
+
+  final String trigger;
+  final String? description;
+
+  /// Create a copy of SettingsUI
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $SettingsUI_JobCopyWith<SettingsUI_Job> get copyWith =>
+      _$SettingsUI_JobCopyWithImpl<SettingsUI_Job>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is SettingsUI_Job &&
+            (identical(other.trigger, trigger) || other.trigger == trigger) &&
+            (identical(other.description, description) ||
+                other.description == description));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, trigger, description);
+
+  @override
+  String toString() {
+    return 'SettingsUI.job(trigger: $trigger, description: $description)';
+  }
+}
+
+/// @nodoc
+abstract mixin class $SettingsUI_JobCopyWith<$Res>
+    implements $SettingsUICopyWith<$Res> {
+  factory $SettingsUI_JobCopyWith(
+          SettingsUI_Job value, $Res Function(SettingsUI_Job) _then) =
+      _$SettingsUI_JobCopyWithImpl;
+  @useResult
+  $Res call({String trigger, String? description});
+}
+
+/// @nodoc
+class _$SettingsUI_JobCopyWithImpl<$Res>
+    implements $SettingsUI_JobCopyWith<$Res> {
+  _$SettingsUI_JobCopyWithImpl(this._self, this._then);
+
+  final SettingsUI_Job _self;
+  final $Res Function(SettingsUI_Job) _then;
+
+  /// Create a copy of SettingsUI
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? trigger = null,
+    Object? description = freezed,
+  }) {
+    return _then(SettingsUI_Job(
+      trigger: null == trigger
+          ? _self.trigger
+          : trigger // ignore: cast_nullable_to_non_nullable
+              as String,
+      description: freezed == description
+          ? _self.description
+          : description // ignore: cast_nullable_to_non_nullable
+              as String?,
+    ));
   }
 }
 

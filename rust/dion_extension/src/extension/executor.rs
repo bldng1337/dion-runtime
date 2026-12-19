@@ -6,15 +6,12 @@ use crate::extension::container::{DionExtension, InnerExtension};
 use crate::extension_executor::JSExecutor;
 use crate::extension_manager::HostModule;
 use crate::js;
+use crate::js_loop::{JsLoop, Queue};
 use crate::proxy::{ProxyResult, request_to_value};
-use crate::utils::{
-    AbortOnDrop, MapJsResult, Queue, ReadOnlyUserContextContainer, VirtualModuleLoader,
-    await_promise_cancellable,
-};
+use crate::utils::{AbortOnDrop, MapJsResult, ReadOnlyUserContextContainer, VirtualModuleLoader};
 use anyhow::{Context as ErrorContext, Result, anyhow};
-use boa_engine::object::builtins::JsUint8Array;
+use boa_engine::object::builtins::{JsPromise, JsUint8Array};
 use boa_engine::property::Attribute;
-use boa_engine::value::TryIntoJs;
 use boa_engine::{Context, JsObject, JsValue, Module, js_string};
 use boa_runtime::Console;
 use boa_runtime::extensions::{
@@ -29,6 +26,7 @@ use dion_runtime::data::source::{
 };
 use hyper::Request;
 use hyper::body::Bytes;
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::oneshot::Sender;
@@ -152,7 +150,7 @@ impl ExtensionExecutor {
         }
     }
 
-    async fn get_plugin(context: &mut Context) -> Result<JsObject> {
+    fn get_plugin(context: &mut Context) -> Result<JsObject> {
         let val = context
             .global_object()
             .get(js_string!("__plugin"), context)
@@ -168,60 +166,56 @@ impl ExtensionExecutor {
     /// Calls a plugin function and returns the raw JS value it resolved with
     /// (before any JSON conversion).
     async fn exec_value(
-        context: &mut Context,
+        js: &JsLoop<'_>,
         func: &str,
-        args: &[JsValue],
         token: Option<CancellationToken>,
+        args: impl FnOnce(&mut Context) -> Result<Vec<JsValue>>,
     ) -> Result<JsValue> {
         if token.as_ref().is_some_and(CancellationToken::is_cancelled) {
             return Err(anyhow!("Task was cancelled before {func} started"));
         }
-        let plugin = Self::get_plugin(context).await?;
-        let asd = plugin
-            .get(js_string!(func), context)
-            .map_anyhow_ctx(context)
-            .context(format!("Failed to get Function {func}"))?
-            .as_callable()
-            .ok_or(anyhow!("Function {func} is not callable "))?
-            .call(&plugin.into(), args, context)
-            .map_anyhow_ctx(context)
-            .context(format!("Failed sync call of Function {func}"))?
-            .as_promise()
-            .ok_or(anyhow!(
-                "Function {func} didnt return a Promise or is not async"
-            ))?;
-        await_promise_cancellable(asd, context, token.as_ref())
-            .await
-            .map_anyhow_ctx(context)
+        let promise = js.with(|context| -> Result<JsPromise> {
+            let args = args(context)?;
+            let plugin = Self::get_plugin(context)?;
+            plugin
+                .get(js_string!(func), context)
+                .map_anyhow_ctx(context)
+                .context(format!("Failed to get Function {func}"))?
+                .as_callable()
+                .ok_or(anyhow!("Function {func} is not callable "))?
+                .call(&plugin.into(), &args, context)
+                .map_anyhow_ctx(context)
+                .context(format!("Failed sync call of Function {func}"))?
+                .as_promise()
+                .ok_or(anyhow!(
+                    "Function {func} didnt return a Promise or is not async"
+                ))
+        })?;
+        let result = js.await_promise(&promise, token.as_ref()).await;
+        js.with(|context| result.map_anyhow_ctx(context))
             .context(format!("Error while evaluating {func}"))
     }
 
-    async fn exec_raw(
-        context: &mut Context,
-        func: &str,
-        args: &[JsValue],
-        token: Option<CancellationToken>,
-    ) -> Result<Value> {
-        let val = Self::exec_value(context, func, args, token).await?;
-        let json = crate::json::to_json(&val, context)
-            .map_anyhow_ctx(context)
-            .context(format!("Failed to convert result of {func}"))?;
-        Ok(match json {
-            Some(val) => val,
-            None => Value::Null,
-        })
-    }
-
     async fn exec<T: DeserializeOwned>(
-        context: &mut Context,
+        js: &JsLoop<'_>,
         func: &str,
-        args: &[JsValue],
         token: Option<CancellationToken>,
+        args: impl FnOnce(&mut Context) -> Result<Vec<JsValue>>,
     ) -> Result<T> {
-        let val = Self::exec_raw(context, func, args, token).await?;
-        let ret = serde_json::from_value(val)?;
-        Ok(ret)
+        let val = Self::exec_value(js, func, token, args).await?;
+        let json = js
+            .with(|context| crate::json::to_json(&val, context).map_anyhow_ctx(context))
+            .context(format!("Failed to convert result of {func}"))?;
+        Ok(serde_json::from_value(json.unwrap_or(Value::Null))?)
     }
+}
+
+fn js_arg<T: Serialize>(value: T, what: &str, context: &mut Context) -> Result<JsValue> {
+    let value = serde_json::to_value(value)
+        .with_context(|| format!("Failed to convert {what} to serde Value"))?;
+    JsValue::from_json(&value, context)
+        .map_anyhow_ctx(context)
+        .with_context(|| format!("Failed to convert {what} to js"))
 }
 
 pub type ExtensionRuntimeDataContainer = ReadOnlyUserContextContainer<Weak<InnerExtension>>;
@@ -327,89 +321,84 @@ impl JSExecutor<Task> for ExtensionExecutor {
             .context("Failed parsing Extension Source Code")?;
         loader.insert("extension".to_string(), module.clone());
         let (token, _timer) = timeout_token(LOAD_TIMEOUT);
-        let promise = module.load_link_evaluate(&mut ctx);
-        await_promise_cancellable(promise, &mut ctx, Some(&token))
-            .await
-            .map_anyhow_ctx(&mut ctx)
-            .context("Failed evaluating Extension Source")?;
-        let val = module
-            .get_value(js_string!("default"), &mut ctx)
-            .map_anyhow_ctx(&mut ctx)
-            .context("Failed to get Extension class")?;
-        let class = val
-            .as_constructor()
-            .ok_or(anyhow!("Pluginclass is not a constructor"))?;
-        let plugin = class
-            .construct(&[], None, &mut ctx)
-            .map_anyhow_ctx(&mut ctx)
-            .context("Failed to construct Extension Class")?;
-        ctx.global_object()
-            .set(js_string!("__plugin"), plugin.clone(), true, &mut ctx)
-            .map_anyhow_ctx(&mut ctx)
-            .context("Failed to set plugin var")?;
-        if plugin
-            .has_property(js_string!("load"), &mut ctx)
-            .map_anyhow_ctx(&mut ctx)
-            .context("Failed to check for load function")?
-        {
-            let val = plugin
-                .get(js_string!("load"), &mut ctx)
-                .map_anyhow_ctx(&mut ctx)
-                .context("Failed to get load function")?
-                .as_callable()
-                .ok_or(anyhow!("field load is not a function"))?
-                .call(&plugin.into(), &[], &mut ctx)
-                .map_anyhow_ctx(&mut ctx)
-                .context("Failed to call load")?;
-
-            if let Some(promise) = val.as_promise() {
-                await_promise_cancellable(promise, &mut ctx, Some(&token))
-                    .await
-                    .map_anyhow_ctx(&mut ctx)
+        let js = JsLoop::new(&mut ctx)?;
+        js.run(async {
+            let promise = js.with(|ctx| module.load_link_evaluate(ctx));
+            let evaluated = js.await_promise(&promise, Some(&token)).await;
+            js.with(|ctx| evaluated.map_anyhow_ctx(ctx))
+                .context("Failed evaluating Extension Source")?;
+            let loading = js.with(|ctx| -> Result<Option<JsPromise>> {
+                let val = module
+                    .get_value(js_string!("default"), ctx)
+                    .map_anyhow_ctx(ctx)
+                    .context("Failed to get Extension class")?;
+                let class = val
+                    .as_constructor()
+                    .ok_or(anyhow!("Pluginclass is not a constructor"))?;
+                let plugin = class
+                    .construct(&[], None, ctx)
+                    .map_anyhow_ctx(ctx)
+                    .context("Failed to construct Extension Class")?;
+                ctx.global_object()
+                    .set(js_string!("__plugin"), plugin.clone(), true, ctx)
+                    .map_anyhow_ctx(ctx)
+                    .context("Failed to set plugin var")?;
+                if !plugin
+                    .has_property(js_string!("load"), ctx)
+                    .map_anyhow_ctx(ctx)
+                    .context("Failed to check for load function")?
+                {
+                    return Ok(None);
+                }
+                let val = plugin
+                    .get(js_string!("load"), ctx)
+                    .map_anyhow_ctx(ctx)
+                    .context("Failed to get load function")?
+                    .as_callable()
+                    .ok_or(anyhow!("field load is not a function"))?
+                    .call(&plugin.into(), &[], ctx)
+                    .map_anyhow_ctx(ctx)
+                    .context("Failed to call load")?;
+                Ok(val.as_promise())
+            })?;
+            if let Some(promise) = loading {
+                let loaded = js.await_promise(&promise, Some(&token)).await;
+                js.with(|ctx| loaded.map_anyhow_ctx(ctx))
                     .context("Extension failed loading")?;
             }
-        }
+            anyhow::Ok(())
+        })
+        .await?;
+        drop(js);
         Ok(ctx)
     }
 
-    async fn handle(&self, value: Task, context: &mut Context) {
+    async fn handle(&self, value: Task, js: &JsLoop<'_>) {
         match value {
             Task::Validate {
                 account,
                 token,
                 send,
             } => {
-                let res = async {
-                    let vals = &[JsValue::from_json(
-                        &serde_json::to_value(account)
-                            .context("Failed to convert Account to serde Value")?,
-                        context,
-                    )
-                    .map_anyhow_ctx(context)
-                    .context("Failed to convert Account to js")?];
-                    Self::exec(context, "validate", vals, token)
-                        .await
-                        .context("Failed to call validate")
-                }
-                .await;
+                let res = Self::exec(js, "validate", token, |c| {
+                    Ok(vec![js_arg(account, "Account", c)?])
+                })
+                .await
+                .context("Failed to call validate");
                 let _ = send.send(res);
             }
             Task::HandleProxy { req, send } => {
                 let res = async {
-                    let vals = &[JsValue::from_json(
-                        &request_to_value(&req)
-                            .context("Failed to convert Request to serde Value")?,
-                        context,
-                    )
-                    .map_anyhow_ctx(context)
-                    .context("Failed to convert Request to js")?];
+                    let request = request_to_value(&req)
+                        .context("Failed to convert Request to serde Value")?;
                     let (token, _timer) = timeout_token(PROXY_TIMEOUT);
-                    let val = Self::exec_value(context, "handleProxy", vals, Some(token))
-                        .await
-                        .context("Failed to call handleProxy")?;
-                    let val: ProxyResult = proxy_result_from_value(val, context)
-                        .context("Failed to convert serde Value to ProxyResult")?;
-                    Ok(val)
+                    let val = Self::exec_value(js, "handleProxy", Some(token), |c| {
+                        Ok(vec![js_arg(request, "Request", c)?])
+                    })
+                    .await
+                    .context("Failed to call handleProxy")?;
+                    js.with(|c| proxy_result_from_value(val, c))
+                        .context("Failed to convert serde Value to ProxyResult")
                 }
                 .await;
                 let _ = send.send(res);
@@ -420,22 +409,11 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 token,
                 send,
             } => {
-                let res = async {
-                    let vals = &[
-                        page.into(),
-                        JsValue::from_json(
-                            &serde_json::to_value(settings)
-                                .context("Failed to convert Settings to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Settings to js")?,
-                    ];
-                    Self::exec(context, "browse", vals, token)
-                        .await
-                        .context("Failed to call browse")
-                }
-                .await;
+                let res = Self::exec(js, "browse", token, |c| {
+                    Ok(vec![page.into(), js_arg(settings, "Settings", c)?])
+                })
+                .await
+                .context("Failed to call browse");
                 let _ = send.send(res);
             }
             Task::Search {
@@ -445,55 +423,29 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 token,
                 send,
             } => {
-                let res = async {
-                    let vals = [
+                let res = Self::exec(js, "search", token, |c| {
+                    Ok(vec![
                         page.into(),
-                        filter
-                            .try_into_js(context)
-                            .map_anyhow_ctx(context)
-                            .context("Failed to convert filter to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(settings)
-                                .context("Failed to convert Settings to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Settings to js")?,
-                    ];
-                    Self::exec(context, "search", &vals, token)
-                        .await
-                        .context("Failed to call search")
-                }
-                .await;
+                        js_arg(filter, "filter", c)?,
+                        js_arg(settings, "Settings", c)?,
+                    ])
+                })
+                .await
+                .context("Failed to call search");
                 let _ = send.send(res);
             }
             Task::HandleUrl { url, token, send } => {
-                let res = async {
-                    let vals = &[url
-                        .try_into_js(context)
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert url to js")?];
-                    Self::exec(context, "handleUrl", vals, token)
-                        .await
-                        .context("Failed to call handleUrl")
-                }
-                .await;
+                let res = Self::exec(js, "handleUrl", token, |c| Ok(vec![js_arg(url, "url", c)?]))
+                    .await
+                    .context("Failed to call handleUrl");
                 let _ = send.send(res);
             }
             Task::Event { event, token, send } => {
-                let res = async {
-                    let vals = &[JsValue::from_json(
-                        &serde_json::to_value(event)
-                            .context("Failed to convert Entry to serde Value")?,
-                        context,
-                    )
-                    .map_anyhow_ctx(context)
-                    .context("Failed to convert Entry to js")?];
-                    Self::exec(context, "onEvent", vals, token)
-                        .await
-                        .context("Failed to call onEvent")
-                }
-                .await;
+                let res = Self::exec(js, "onEvent", token, |c| {
+                    Ok(vec![js_arg(event, "Event", c)?])
+                })
+                .await
+                .context("Failed to call onEvent");
                 let _ = send.send(res);
             }
             Task::Detail {
@@ -502,28 +454,14 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 settings,
                 send,
             } => {
-                let res = async {
-                    let vals = &[
-                        JsValue::from_json(
-                            &serde_json::to_value(entryid)
-                                .context("Failed to convert EntryId to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert EntryId to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(settings)
-                                .context("Failed to convert Settings to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Settings to js")?,
-                    ];
-                    Self::exec(context, "detail", vals, token)
-                        .await
-                        .context("Failed to call detail")
-                }
-                .await;
+                let res = Self::exec(js, "detail", token, |c| {
+                    Ok(vec![
+                        js_arg(entryid, "EntryId", c)?,
+                        js_arg(settings, "Settings", c)?,
+                    ])
+                })
+                .await
+                .context("Failed to call detail");
                 let _ = send.send(res);
             }
             Task::Refresh {
@@ -533,49 +471,33 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 send,
             } => {
                 let res = async {
-                    let settings_val = JsValue::from_json(
-                        &serde_json::to_value(settings)
-                            .context("Failed to convert Settings to serde Value")?,
-                        context,
-                    )
-                    .map_anyhow_ctx(context)
-                    .context("Failed to convert Settings to js")?;
-                    let plugin = Self::get_plugin(context).await?;
-                    if plugin
-                        .has_property(js_string!("refresh"), context)
-                        .map_anyhow_ctx(context)
-                        .context("Failed to check for refresh function")?
-                    {
-                        let vals = &[
-                            JsValue::from_json(
-                                &serde_json::to_value(entry)
-                                    .context("Failed to convert Entry to serde Value")?,
-                                context,
-                            )
-                            .map_anyhow_ctx(context)
-                            .context("Failed to convert Entry to js")?,
-                            settings_val,
-                        ];
-                        Self::exec::<EntryDetailedResult>(context, "refresh", vals, token)
-                            .await
-                            .context("Failed to call refresh")
+                    let has_refresh = js.with(|c| -> Result<bool> {
+                        Self::get_plugin(c)?
+                            .has_property(js_string!("refresh"), c)
+                            .map_anyhow_ctx(c)
+                            .context("Failed to check for refresh function")
+                    })?;
+                    if has_refresh {
+                        Self::exec::<EntryDetailedResult>(js, "refresh", token, |c| {
+                            Ok(vec![
+                                js_arg(entry, "Entry", c)?,
+                                js_arg(settings, "Settings", c)?,
+                            ])
+                        })
+                        .await
+                        .context("Failed to call refresh")
                     } else {
                         // No incremental refresh on the extension: fall back to
                         // a plain detail fetch of the stored entry's id so
                         // callers can always use refresh with cached entries.
-                        let vals = &[
-                            JsValue::from_json(
-                                &serde_json::to_value(entry.id)
-                                    .context("Failed to convert EntryId to serde Value")?,
-                                context,
-                            )
-                            .map_anyhow_ctx(context)
-                            .context("Failed to convert EntryId to js")?,
-                            settings_val,
-                        ];
-                        Self::exec::<EntryDetailedResult>(context, "detail", vals, token)
-                            .await
-                            .context("Failed to call detail")
+                        Self::exec::<EntryDetailedResult>(js, "detail", token, |c| {
+                            Ok(vec![
+                                js_arg(entry.id, "EntryId", c)?,
+                                js_arg(settings, "Settings", c)?,
+                            ])
+                        })
+                        .await
+                        .context("Failed to call detail")
                     }
                 }
                 .await;
@@ -587,28 +509,14 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 token,
                 send,
             } => {
-                let res = async {
-                    let vals = &[
-                        JsValue::from_json(
-                            &serde_json::to_value(epid)
-                                .context("Failed to convert EpisodeId to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert EpisodeId to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(settings)
-                                .context("Failed to convert Settings to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Settings to js")?,
-                    ];
-                    Self::exec::<SourceResult>(context, "source", vals, token)
-                        .await
-                        .context("Failed to call source")
-                }
-                .await;
+                let res = Self::exec::<SourceResult>(js, "source", token, |c| {
+                    Ok(vec![
+                        js_arg(epid, "EpisodeId", c)?,
+                        js_arg(settings, "Settings", c)?,
+                    ])
+                })
+                .await
+                .context("Failed to call source");
                 let _ = send.send(res);
             }
             Task::MapEntry {
@@ -617,28 +525,14 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 token,
                 send,
             } => {
-                let res = async {
-                    let vals = &[
-                        JsValue::from_json(
-                            &serde_json::to_value(entry)
-                                .context("Failed to convert Entry to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Entry to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(settings)
-                                .context("Failed to convert Settings to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Settings to js")?,
-                    ];
-                    Self::exec(context, "mapEntry", vals, token)
-                        .await
-                        .context("Failed to call mapEntry")
-                }
-                .await;
+                let res = Self::exec(js, "mapEntry", token, |c| {
+                    Ok(vec![
+                        js_arg(entry, "Entry", c)?,
+                        js_arg(settings, "Settings", c)?,
+                    ])
+                })
+                .await
+                .context("Failed to call mapEntry");
                 let _ = send.send(res);
             }
             Task::OnEntryActivity {
@@ -648,35 +542,15 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 token,
                 send,
             } => {
-                let res = async {
-                    let vals = &[
-                        JsValue::from_json(
-                            &serde_json::to_value(activity)
-                                .context("Failed to convert EntryActivity to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert EntryActivity to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(entry)
-                                .context("Failed to convert Entry to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Entry to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(settings)
-                                .context("Failed to convert Settings to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Settings to js")?,
-                    ];
-                    Self::exec(context, "onEntryActivity", vals, token)
-                        .await
-                        .context("Failed to call onEntryActivity")
-                }
-                .await;
+                let res = Self::exec(js, "onEntryActivity", token, |c| {
+                    Ok(vec![
+                        js_arg(activity, "EntryActivity", c)?,
+                        js_arg(entry, "Entry", c)?,
+                        js_arg(settings, "Settings", c)?,
+                    ])
+                })
+                .await
+                .context("Failed to call onEntryActivity");
                 let _ = send.send(res);
             }
             Task::ProcessSource {
@@ -687,42 +561,16 @@ impl JSExecutor<Task> for ExtensionExecutor {
                 token,
                 send,
             } => {
-                let res = async {
-                    let vals = &[
-                        JsValue::from_json(
-                            &serde_json::to_value(source)
-                                .context("Failed to convert Source to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Source to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(epid)
-                                .context("Failed to convert EpisodeId to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert EpisodeId to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(settings)
-                                .context("Failed to convert Settings to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Settings to js")?,
-                        JsValue::from_json(
-                            &serde_json::to_value(entry)
-                                .context("Failed to convert Entry to serde Value")?,
-                            context,
-                        )
-                        .map_anyhow_ctx(context)
-                        .context("Failed to convert Entry to js")?,
-                    ];
-                    Self::exec(context, "mapSource", vals, token)
-                        .await
-                        .context("Failed to call mapSource")
-                }
-                .await;
+                let res = Self::exec(js, "mapSource", token, |c| {
+                    Ok(vec![
+                        js_arg(source, "Source", c)?,
+                        js_arg(epid, "EpisodeId", c)?,
+                        js_arg(settings, "Settings", c)?,
+                        js_arg(entry, "Entry", c)?,
+                    ])
+                })
+                .await
+                .context("Failed to call mapSource");
                 let _ = send.send(res);
             }
         }

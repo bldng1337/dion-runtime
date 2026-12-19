@@ -51,7 +51,10 @@ mod action {
                                     .with_message("Runtime container has been dropped"),
                             ));
                         };
-                        if !matches!(action, Action::ShowToast { .. } | Action::PopView) {
+                        if !matches!(
+                            action,
+                            Action::ShowToast { .. } | Action::PopView | Action::JobProgress { .. }
+                        ) {
                             crate::js::action_js::ensure_action_permission(&runtime_data)
                                 .await
                                 .map_err(|e| JsError::from_rust(&*e))?;

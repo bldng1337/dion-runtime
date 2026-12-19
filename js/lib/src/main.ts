@@ -12,7 +12,7 @@ import type {
 import type { AuthAccount } from "./auth.ts";
 import type { Component } from "./component.js";
 import type { FeedComponent } from "./feed.js";
-import type { Trigger } from "./trigger.js";
+import { PeriodicTrigger, type Trigger } from "./trigger.js";
 import {
 	type EntrySettingHandle,
 	type ExtensionSetting,
@@ -85,6 +85,14 @@ export abstract class DionExtension implements Extension {
 		}
 		for (const account of Object.values(this.accounts)) {
 			await account.register();
+		}
+		for (const trigger of Object.values(this.triggers)) {
+			if (!(trigger instanceof PeriodicTrigger)) continue;
+			try {
+				await trigger.setting.register();
+			} catch (e) {
+				console.warn(`Job ${trigger.name} could not be registered: ${e}`);
+			}
 		}
 
 		if ("browse" in this) this.browse = (this.browse as bindable).bind(this);

@@ -123,4 +123,12 @@ sealed class SettingsUI with _$SettingsUI {
   const factory SettingsUI.customUi({
     required CustomUI ui,
   }) = SettingsUI_CustomUI;
+
+  /// A job the host can run and schedule: invoking `trigger` runs it. The
+  /// setting's Number value is the interval in hours between scheduled
+  /// runs, 0 for runs started by hand only.
+  const factory SettingsUI.job({
+    required String trigger,
+    String? description,
+  }) = SettingsUI_Job;
 }

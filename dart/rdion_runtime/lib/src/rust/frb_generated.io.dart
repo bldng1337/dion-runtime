@@ -2510,6 +2510,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       wireObj.kind.ShowToast.kind = pre_kind;
       return;
     }
+    if (apiObj is Action_JobProgress) {
+      var pre_job = cst_encode_String(apiObj.job);
+      var pre_status = cst_encode_String(apiObj.status);
+      var pre_progress = cst_encode_opt_box_autoadd_f_64(apiObj.progress);
+      wireObj.tag = 6;
+      wireObj.kind.JobProgress.job = pre_job;
+      wireObj.kind.JobProgress.status = pre_status;
+      wireObj.kind.JobProgress.progress = pre_progress;
+      return;
+    }
   }
 
   @protected
@@ -3594,6 +3604,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       var pre_ui = cst_encode_box_autoadd_custom_ui(apiObj.ui);
       wireObj.tag = 5;
       wireObj.kind.CustomUI.ui = pre_ui;
+      return;
+    }
+    if (apiObj is SettingsUI_Job) {
+      var pre_trigger = cst_encode_String(apiObj.trigger);
+      var pre_description = cst_encode_opt_String(apiObj.description);
+      wireObj.tag = 6;
+      wireObj.kind.Job.trigger = pre_trigger;
+      wireObj.kind.Job.description = pre_description;
       return;
     }
   }
@@ -7850,6 +7868,8 @@ final class ActionKind extends ffi.Union {
   external wire_cst_Action_NavEntry NavEntry;
 
   external wire_cst_Action_ShowToast ShowToast;
+
+  external wire_cst_Action_JobProgress JobProgress;
 }
 
 final class wire_cst_Action_Popup extends ffi.Struct {
@@ -7951,6 +7971,14 @@ final class wire_cst_Action_ShowToast extends ffi.Struct {
   external int kind;
 }
 
+final class wire_cst_Action_JobProgress extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> job;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> status;
+
+  external ffi.Pointer<ffi.Double> progress;
+}
+
 final class wire_cst_SettingValue_String extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_prim_u_8_strict> data;
 }
@@ -8027,6 +8055,12 @@ final class wire_cst_SettingsUI_CustomUI extends ffi.Struct {
   external ffi.Pointer<wire_cst_custom_ui> ui;
 }
 
+final class wire_cst_SettingsUI_Job extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> trigger;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> description;
+}
+
 final class SettingsUIKind extends ffi.Union {
   external wire_cst_SettingsUI_Slider Slider;
 
@@ -8037,6 +8071,8 @@ final class SettingsUIKind extends ffi.Union {
   external wire_cst_SettingsUI_Directory Directory;
 
   external wire_cst_SettingsUI_CustomUI CustomUI;
+
+  external wire_cst_SettingsUI_Job Job;
 }
 
 final class wire_cst_settings_ui extends ffi.Struct {

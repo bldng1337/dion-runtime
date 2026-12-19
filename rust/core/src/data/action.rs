@@ -59,6 +59,11 @@ pub enum Action {
         message: String,
         kind: ToastKind,
     },
+    JobProgress {
+        job: String,
+        status: String,
+        progress: Option<f64>,
+    },
 }
 
 /// flutter_rust_bridge:non_opaque

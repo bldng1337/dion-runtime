@@ -6,6 +6,7 @@ pub mod extension_manager;
 mod filesystem;
 pub mod http;
 mod js;
+mod js_loop;
 mod json;
 mod metadata;
 mod network;
@@ -1393,5 +1394,335 @@ export default class {
         );
         let _ = std::fs::remove_dir_all(dir);
         Ok(())
+    }
+
+    mod concurrency {
+        use super::*;
+        use std::sync::{Arc, OnceLock};
+        use std::time::Duration;
+
+        type Slot = Arc<OnceLock<Arc<dyn Extension>>>;
+
+        struct ReentrantAdapter {
+            path: String,
+            slot: Slot,
+        }
+
+        #[async_trait::async_trait()]
+        impl AdapterClient for ReentrantAdapter {
+            async fn get_extension_client(
+                &self,
+                _extension: ExtensionData,
+            ) -> Result<Box<dyn ExtensionClient>> {
+                Ok(Box::new(ReentrantClient {
+                    path: self.path.clone(),
+                    slot: self.slot.clone(),
+                }))
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        /// Answers `doAction` by calling back into the extension that asked,
+        /// like the app does when an import maps the new entry through the
+        /// importing tracker.
+        struct ReentrantClient {
+            path: String,
+            slot: Slot,
+        }
+
+        impl std::fmt::Debug for ReentrantClient {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_struct("ReentrantClient").finish_non_exhaustive()
+            }
+        }
+
+        #[async_trait::async_trait()]
+        impl ExtensionClient for ReentrantClient {
+            async fn load_data(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn set_entry_setting(
+                &self,
+                _entry: EntryId,
+                _key: String,
+                _value: SettingValue,
+            ) -> Result<()> {
+                Ok(())
+            }
+
+            async fn store_data(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn load_data_secure(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn store_data_secure(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn do_action(&self, _action: &Action) -> Result<()> {
+                let extension = self.slot.get().cloned().expect("extension not set");
+                extension
+                    .map_entry(test_entry(), Default::default(), None)
+                    .await?;
+                Ok(())
+            }
+
+            async fn store_set(&self, _key: &str, _value: serde_json::Value) -> Result<()> {
+                Ok(())
+            }
+
+            async fn request_permission(
+                &self,
+                _permission: &Permission,
+                _msg: Option<String>,
+            ) -> Result<bool> {
+                Ok(true)
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        const CODE: &str = r#"
+import { doAction } from "action";
+
+export default class {
+    async load() {}
+    async mapEntry(entry) {
+        return { entry, settings: {} };
+    }
+    async onEvent(data) {
+        if (data.handler === "reenter") {
+            await doAction({ type: "ShowToast", message: "hi", kind: "Info" });
+        } else if (data.handler === "hang") {
+            // Never settles, and the interval keeps the loop from ever
+            // looking idle.
+            setInterval(() => {}, 20);
+            await new Promise(() => {});
+        }
+        return undefined;
+    }
+}
+"#;
+
+        async fn install(name: &str) -> Result<(Arc<dyn Extension>, std::path::PathBuf)> {
+            let dir = std::env::temp_dir().join(format!("dion-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir)?;
+            let manifest = serde_json::json!({
+                "id": name, "name": name, "url": "https://concurrent.example",
+                "icon": "https://concurrent.example/icon.png", "nsfw": false,
+                "media_type": [], "extension_type": [], "version": "1.0.0",
+                "license": "MIT", "api_version": "*",
+            });
+            let slot: Slot = Default::default();
+            let adapter = DionExtensionAdapter::new(Box::new(ReentrantAdapter {
+                path: dir.to_string_lossy().into_owned(),
+                slot: slot.clone(),
+            }))
+            .await?;
+            let mut extension = adapter
+                .install_source(format!("//{manifest}\n{CODE}"))
+                .await?;
+            extension.set_enabled(true).await?;
+            let extension: Arc<dyn Extension> = Arc::from(extension);
+            let _ = slot.set(extension.clone());
+            Ok((extension, dir))
+        }
+
+        fn invoke(handler: &str) -> EventData {
+            EventData::Invoke {
+                handler: handler.to_string(),
+                payload: "{}".to_string(),
+            }
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn host_calling_back_into_a_waiting_extension_does_not_deadlock() -> Result<()> {
+            let (extension, dir) = install("reentrant").await?;
+            tokio::time::timeout(
+                Duration::from_secs(10),
+                extension.event(invoke("reenter"), None),
+            )
+            .await
+            .expect("the extension deadlocked on the host calling back into it")?;
+            let _ = std::fs::remove_dir_all(dir);
+            Ok(())
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn a_hanging_task_does_not_block_the_next_one() -> Result<()> {
+            let (extension, dir) = install("hanging").await?;
+            let hung = extension.clone();
+            let hanging = tokio::spawn(async move { hung.event(invoke("hang"), None).await });
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            tokio::time::timeout(
+                Duration::from_secs(10),
+                extension.map_entry(test_entry(), Default::default(), None),
+            )
+            .await
+            .expect("a hanging task blocked the rest of the extension")?;
+            assert!(!hanging.is_finished());
+            hanging.abort();
+            let _ = std::fs::remove_dir_all(dir);
+            Ok(())
+        }
+    }
+
+    mod jobs {
+        use super::*;
+        use dion_runtime::data::settings::SettingsUI;
+        use std::sync::{Arc, Mutex};
+
+        struct RecordingAdapter {
+            path: String,
+            actions: Arc<Mutex<Vec<Action>>>,
+        }
+
+        #[async_trait::async_trait()]
+        impl AdapterClient for RecordingAdapter {
+            async fn get_extension_client(
+                &self,
+                _extension: ExtensionData,
+            ) -> Result<Box<dyn ExtensionClient>> {
+                Ok(Box::new(RecordingClient {
+                    path: self.path.clone(),
+                    actions: self.actions.clone(),
+                }))
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        #[derive(Debug)]
+        struct RecordingClient {
+            path: String,
+            actions: Arc<Mutex<Vec<Action>>>,
+        }
+
+        #[async_trait::async_trait()]
+        impl ExtensionClient for RecordingClient {
+            async fn load_data(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn set_entry_setting(
+                &self,
+                _entry: EntryId,
+                _key: String,
+                _value: SettingValue,
+            ) -> Result<()> {
+                Ok(())
+            }
+
+            async fn store_data(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn load_data_secure(&self, _key: &str) -> Result<String> {
+                Ok(String::new())
+            }
+
+            async fn store_data_secure(&self, _key: &str, _data: String) -> Result<()> {
+                Ok(())
+            }
+
+            async fn do_action(&self, action: &Action) -> Result<()> {
+                self.actions.lock().unwrap().push(action.clone());
+                Ok(())
+            }
+
+            async fn store_set(&self, _key: &str, _value: serde_json::Value) -> Result<()> {
+                Ok(())
+            }
+
+            async fn request_permission(
+                &self,
+                permission: &Permission,
+                _msg: Option<String>,
+            ) -> Result<bool> {
+                bail!("job progress must not prompt, asked for {permission:?}")
+            }
+
+            async fn get_path(&self) -> Result<String> {
+                Ok(self.path.clone())
+            }
+        }
+
+        #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+        async fn periodic_trigger_registers_its_setting_and_reports_progress() -> Result<()> {
+            let dir = std::env::temp_dir().join(format!("dion-jobs-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir)?;
+            let actions: Arc<Mutex<Vec<Action>>> = Default::default();
+            let adapter = DionExtensionAdapter::new(Box::new(RecordingAdapter {
+                path: dir.to_string_lossy().into_owned(),
+                actions: actions.clone(),
+            }))
+            .await?;
+            let source =
+                std::fs::read_to_string("../../tests/extensions/customui/.dist/customui.dion.js")?;
+            let mut extension = adapter.install_source(source).await?;
+            extension.set_enabled(true).await?;
+
+            {
+                let store = extension.get_data().read().await;
+                let setting = store
+                    .settings
+                    .get_setting("job:customui_job", &SettingKind::Extension)
+                    .expect("the job setting was not registered");
+                assert_eq!(setting.label, "Demo job");
+                assert!(matches!(setting.value, SettingValue::Number { data } if data == 6.0));
+                assert!(matches!(
+                    &setting.ui,
+                    Some(SettingsUI::Job { trigger, description: Some(d) })
+                        if trigger == "customui_job" && d == "Counts to two"
+                ));
+            }
+
+            extension
+                .event(
+                    EventData::Invoke {
+                        handler: "customui_job".to_string(),
+                        payload: String::new(),
+                    },
+                    None,
+                )
+                .await?;
+            let progress: Vec<(String, String, Option<f64>)> = actions
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|a| match a {
+                    Action::JobProgress {
+                        job,
+                        status,
+                        progress,
+                    } => (job.clone(), status.clone(), *progress),
+                    other => panic!("unexpected action {other:?}"),
+                })
+                .collect();
+            let job = "customui_job".to_string();
+            assert_eq!(
+                progress,
+                vec![
+                    (job.clone(), "Counting".to_string(), None),
+                    (job.clone(), "One of two".to_string(), Some(0.5)),
+                    (job, "Counted to two".to_string(), Some(1.0)),
+                ]
+            );
+            let _ = std::fs::remove_dir_all(dir);
+            Ok(())
+        }
     }
 }

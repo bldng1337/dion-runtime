@@ -39,6 +39,11 @@ sealed class Action with _$Action {
     required String message,
     required ToastKind kind,
   }) = Action_ShowToast;
+  const factory Action.jobProgress({
+    required String job,
+    required String status,
+    double? progress,
+  }) = Action_JobProgress;
 }
 
 @freezed

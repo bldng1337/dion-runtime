@@ -3272,6 +3272,15 @@ const _: fn() = || {
             let _: String = message;
             let _: dion_runtime::data::action::ToastKind = kind;
         }
+        dion_runtime::data::action::Action::JobProgress {
+            job,
+            status,
+            progress,
+        } => {
+            let _: String = job;
+            let _: String = status;
+            let _: Option<f64> = progress;
+        }
     }
     match None::<dion_runtime::data::auth::AuthCreds>.unwrap() {
         dion_runtime::data::auth::AuthCreds::Cookies { cookies } => {
@@ -3928,6 +3937,13 @@ const _: fn() = || {
         }
         dion_runtime::data::settings::SettingsUI::CustomUI { ui } => {
             let _: dion_runtime::data::custom_ui::CustomUI = ui;
+        }
+        dion_runtime::data::settings::SettingsUI::Job {
+            trigger,
+            description,
+        } => {
+            let _: String = trigger;
+            let _: Option<String> = description;
         }
     }
     match None::<dion_runtime::data::action::SlotValue>.unwrap() {
@@ -5084,6 +5100,16 @@ impl SseDecode for dion_runtime::data::action::Action {
                 return dion_runtime::data::action::Action::ShowToast {
                     message: var_message,
                     kind: var_kind,
+                };
+            }
+            6 => {
+                let mut var_job = <String>::sse_decode(deserializer);
+                let mut var_status = <String>::sse_decode(deserializer);
+                let mut var_progress = <Option<f64>>::sse_decode(deserializer);
+                return dion_runtime::data::action::Action::JobProgress {
+                    job: var_job,
+                    status: var_status,
+                    progress: var_progress,
                 };
             }
             _ => {
@@ -7628,6 +7654,14 @@ impl SseDecode for dion_runtime::data::settings::SettingsUI {
                     <dion_runtime::data::custom_ui::CustomUI>::sse_decode(deserializer);
                 return dion_runtime::data::settings::SettingsUI::CustomUI { ui: var_ui };
             }
+            6 => {
+                let mut var_trigger = <String>::sse_decode(deserializer);
+                let mut var_description = <Option<String>>::sse_decode(deserializer);
+                return dion_runtime::data::settings::SettingsUI::Job {
+                    trigger: var_trigger,
+                    description: var_description,
+                };
+            }
             _ => {
                 unimplemented!("");
             }
@@ -8128,6 +8162,17 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::action::Ac
                 5.into_dart(),
                 message.into_into_dart().into_dart(),
                 kind.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            dion_runtime::data::action::Action::JobProgress {
+                job,
+                status,
+                progress,
+            } => [
+                6.into_dart(),
+                job.into_into_dart().into_dart(),
+                status.into_into_dart().into_dart(),
+                progress.into_into_dart().into_dart(),
             ]
             .into_dart(),
             _ => {
@@ -9843,6 +9888,15 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::settings::
             dion_runtime::data::settings::SettingsUI::CustomUI { ui } => {
                 [5.into_dart(), ui.into_into_dart().into_dart()].into_dart()
             }
+            dion_runtime::data::settings::SettingsUI::Job {
+                trigger,
+                description,
+            } => [
+                6.into_dart(),
+                trigger.into_into_dart().into_dart(),
+                description.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -10527,6 +10581,16 @@ impl SseEncode for dion_runtime::data::action::Action {
                 <i32>::sse_encode(5, serializer);
                 <String>::sse_encode(message, serializer);
                 <dion_runtime::data::action::ToastKind>::sse_encode(kind, serializer);
+            }
+            dion_runtime::data::action::Action::JobProgress {
+                job,
+                status,
+                progress,
+            } => {
+                <i32>::sse_encode(6, serializer);
+                <String>::sse_encode(job, serializer);
+                <String>::sse_encode(status, serializer);
+                <Option<f64>>::sse_encode(progress, serializer);
             }
             _ => {
                 unimplemented!("");
@@ -12600,6 +12664,14 @@ impl SseEncode for dion_runtime::data::settings::SettingsUI {
                 <i32>::sse_encode(5, serializer);
                 <dion_runtime::data::custom_ui::CustomUI>::sse_encode(ui, serializer);
             }
+            dion_runtime::data::settings::SettingsUI::Job {
+                trigger,
+                description,
+            } => {
+                <i32>::sse_encode(6, serializer);
+                <String>::sse_encode(trigger, serializer);
+                <Option<String>>::sse_encode(description, serializer);
+            }
             _ => {
                 unimplemented!("");
             }
@@ -13196,6 +13268,14 @@ mod io {
                     dion_runtime::data::action::Action::ShowToast {
                         message: ans.message.cst_decode(),
                         kind: ans.kind.cst_decode(),
+                    }
+                }
+                6 => {
+                    let ans = unsafe { self.kind.JobProgress };
+                    dion_runtime::data::action::Action::JobProgress {
+                        job: ans.job.cst_decode(),
+                        status: ans.status.cst_decode(),
+                        progress: ans.progress.cst_decode(),
                     }
                 }
                 _ => unreachable!(),
@@ -14686,6 +14766,13 @@ mod io {
                     let ans = unsafe { self.kind.CustomUI };
                     dion_runtime::data::settings::SettingsUI::CustomUI {
                         ui: ans.ui.cst_decode(),
+                    }
+                }
+                6 => {
+                    let ans = unsafe { self.kind.Job };
+                    dion_runtime::data::settings::SettingsUI::Job {
+                        trigger: ans.trigger.cst_decode(),
+                        description: ans.description.cst_decode(),
                     }
                 }
                 _ => unreachable!(),
@@ -17088,6 +17175,7 @@ mod io {
         Nav: wire_cst_Action_Nav,
         NavEntry: wire_cst_Action_NavEntry,
         ShowToast: wire_cst_Action_ShowToast,
+        JobProgress: wire_cst_Action_JobProgress,
         nil__: (),
     }
     #[repr(C)]
@@ -17118,6 +17206,13 @@ mod io {
     pub struct wire_cst_Action_ShowToast {
         message: *mut wire_cst_list_prim_u_8_strict,
         kind: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_Action_JobProgress {
+        job: *mut wire_cst_list_prim_u_8_strict,
+        status: *mut wire_cst_list_prim_u_8_strict,
+        progress: *mut f64,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -18180,6 +18275,7 @@ mod io {
         MultiDropdown: wire_cst_SettingsUI_MultiDropdown,
         Directory: wire_cst_SettingsUI_Directory,
         CustomUI: wire_cst_SettingsUI_CustomUI,
+        Job: wire_cst_SettingsUI_Job,
         nil__: (),
     }
     #[repr(C)]
@@ -18208,6 +18304,12 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_SettingsUI_CustomUI {
         ui: *mut wire_cst_custom_ui,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_SettingsUI_Job {
+        trigger: *mut wire_cst_list_prim_u_8_strict,
+        description: *mut wire_cst_list_prim_u_8_strict,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

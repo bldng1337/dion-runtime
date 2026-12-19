@@ -201,6 +201,13 @@ Example: a `SourceProvider` with search and url-opening capabilities:
 - `onload()` — override this (not `load()`) when subclassing `DionExtension` for your own
   one-time setup.
 - All data methods are async and may be cancelled; do not block on sync work.
+- Calls run concurrently on one JS thread, like requests on a server: a `mapEntry` can
+  start while an `onEvent` (say, a sync) is still awaiting the network or the
+  `library` module, and the host may call back into the extension while one of its
+  host calls is pending (an `importEntries` maps the new entries through the importing
+  extension). Guard shared state across `await`s, e.g. share one in-flight promise
+  instead of starting a second token refresh. Only synchronous work (a long loop)
+  holds up the extension's other calls.
 
 ## Built-in modules (provided by the host)
 
@@ -340,8 +347,17 @@ Prefer declaring settings/auth on the `DionExtension` subclass rather than calli
   OAuth: `{ type: "OAuth", authorization_url, token_url, client_id, client_secret, scope }`. The app
   redirects to `dion://<domain>/oauth`, which is the redirect URI to register with the provider.
   With `token_url` it runs the code grant with PKCE (`client_secret: null` for public clients);
-  with `token_url: null` the implicit grant. `getAuthSecret` renews an expired access token with
+  with `token_url: null` the implicit grant, whose request names no redirect URI, so the
+  provider must have `dion://<domain>/oauth` registered as the client's only one. `getAuthSecret` renews an expired access token with
   its refresh token on its own; extensions never refresh tokens themselves.
+- `PeriodicTrigger` (from `@dion-js/runtime-lib/trigger`) — a background job, such as a tracker's
+  sync. `new PeriodicTrigger(name, { label, description?, defaultIntervalHours? }, async (job) => ...)`,
+  listed in `this.triggers`. It registers the extension setting `job:<name>`; the app shows it
+  with a run button and an interval (in hours, 0 = only when started by hand) and runs it in the
+  background on that schedule. Report with `await job.progress(status, fraction?)` (fraction 0–1,
+  left out while unknown); the last status stays as the run's result, and throwing fails the run.
+  It takes no payload and needs no permission to report. Don't add a separate "run now" button:
+  a run through `trigger.invoke()` is not tracked as a job.
 - `SettingStore` — read/write the per-call `settings` record handed to `detail`/`source` (and,
   via `convertSettingStore`, to `browse`/`search`).
 The Settings passed to `detail` and `source` are the same for each entry, they are for per entry settings. Always echo back the `settings` in your return values.

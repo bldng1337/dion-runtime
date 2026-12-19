@@ -122,6 +122,16 @@ mod test {
                 content: Box::new(generate_custom_ui_text()),
             },
             Action::PopView,
+            Action::JobProgress {
+                job: "sync".to_string(),
+                status: "Syncing 1/2".to_string(),
+                progress: Some(0.5),
+            },
+            Action::JobProgress {
+                job: "sync".to_string(),
+                status: String::new(),
+                progress: None,
+            },
             Action::ShowToast {
                 message: "Hello".to_string(),
                 kind: ToastKind::Success,
@@ -1001,6 +1011,14 @@ mod test {
             SettingsUI::Dropdown { options: vec![] },
             SettingsUI::Directory { write: false },
             SettingsUI::Directory { write: true },
+            SettingsUI::Job {
+                trigger: "sync".to_string(),
+                description: Some("Pulls changes".to_string()),
+            },
+            SettingsUI::Job {
+                trigger: "sync".to_string(),
+                description: None,
+            },
         ]
     }
 

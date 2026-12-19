@@ -56,6 +56,7 @@ extension ActionPatterns on Action {
     TResult Function(Action_PopView value)? popView,
     TResult Function(Action_NavEntry value)? navEntry,
     TResult Function(Action_ShowToast value)? showToast,
+    TResult Function(Action_JobProgress value)? jobProgress,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -72,6 +73,8 @@ extension ActionPatterns on Action {
         return navEntry(_that);
       case Action_ShowToast() when showToast != null:
         return showToast(_that);
+      case Action_JobProgress() when jobProgress != null:
+        return jobProgress(_that);
       case _:
         return orElse();
     }
@@ -98,6 +101,7 @@ extension ActionPatterns on Action {
     required TResult Function(Action_PopView value) popView,
     required TResult Function(Action_NavEntry value) navEntry,
     required TResult Function(Action_ShowToast value) showToast,
+    required TResult Function(Action_JobProgress value) jobProgress,
   }) {
     final _that = this;
     switch (_that) {
@@ -113,6 +117,8 @@ extension ActionPatterns on Action {
         return navEntry(_that);
       case Action_ShowToast():
         return showToast(_that);
+      case Action_JobProgress():
+        return jobProgress(_that);
     }
   }
 
@@ -136,6 +142,7 @@ extension ActionPatterns on Action {
     TResult? Function(Action_PopView value)? popView,
     TResult? Function(Action_NavEntry value)? navEntry,
     TResult? Function(Action_ShowToast value)? showToast,
+    TResult? Function(Action_JobProgress value)? jobProgress,
   }) {
     final _that = this;
     switch (_that) {
@@ -151,6 +158,8 @@ extension ActionPatterns on Action {
         return navEntry(_that);
       case Action_ShowToast() when showToast != null:
         return showToast(_that);
+      case Action_JobProgress() when jobProgress != null:
+        return jobProgress(_that);
       case _:
         return null;
     }
@@ -177,6 +186,7 @@ extension ActionPatterns on Action {
     TResult Function()? popView,
     TResult Function(EntryDetailed entry)? navEntry,
     TResult Function(String message, ToastKind kind)? showToast,
+    TResult Function(String job, String status, double? progress)? jobProgress,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -193,6 +203,8 @@ extension ActionPatterns on Action {
         return navEntry(_that.entry);
       case Action_ShowToast() when showToast != null:
         return showToast(_that.message, _that.kind);
+      case Action_JobProgress() when jobProgress != null:
+        return jobProgress(_that.job, _that.status, _that.progress);
       case _:
         return orElse();
     }
@@ -221,6 +233,8 @@ extension ActionPatterns on Action {
     required TResult Function() popView,
     required TResult Function(EntryDetailed entry) navEntry,
     required TResult Function(String message, ToastKind kind) showToast,
+    required TResult Function(String job, String status, double? progress)
+        jobProgress,
   }) {
     final _that = this;
     switch (_that) {
@@ -236,6 +250,8 @@ extension ActionPatterns on Action {
         return navEntry(_that.entry);
       case Action_ShowToast():
         return showToast(_that.message, _that.kind);
+      case Action_JobProgress():
+        return jobProgress(_that.job, _that.status, _that.progress);
     }
   }
 
@@ -261,6 +277,7 @@ extension ActionPatterns on Action {
     TResult? Function()? popView,
     TResult? Function(EntryDetailed entry)? navEntry,
     TResult? Function(String message, ToastKind kind)? showToast,
+    TResult? Function(String job, String status, double? progress)? jobProgress,
   }) {
     final _that = this;
     switch (_that) {
@@ -276,6 +293,8 @@ extension ActionPatterns on Action {
         return navEntry(_that.entry);
       case Action_ShowToast() when showToast != null:
         return showToast(_that.message, _that.kind);
+      case Action_JobProgress() when jobProgress != null:
+        return jobProgress(_that.job, _that.status, _that.progress);
       case _:
         return null;
     }
@@ -680,6 +699,87 @@ class _$Action_ShowToastCopyWithImpl<$Res>
           ? _self.kind
           : kind // ignore: cast_nullable_to_non_nullable
               as ToastKind,
+    ));
+  }
+}
+
+/// @nodoc
+
+class Action_JobProgress extends Action {
+  const Action_JobProgress(
+      {required this.job, required this.status, this.progress})
+      : super._();
+
+  final String job;
+  final String status;
+  final double? progress;
+
+  /// Create a copy of Action
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $Action_JobProgressCopyWith<Action_JobProgress> get copyWith =>
+      _$Action_JobProgressCopyWithImpl<Action_JobProgress>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is Action_JobProgress &&
+            (identical(other.job, job) || other.job == job) &&
+            (identical(other.status, status) || other.status == status) &&
+            (identical(other.progress, progress) ||
+                other.progress == progress));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, job, status, progress);
+
+  @override
+  String toString() {
+    return 'Action.jobProgress(job: $job, status: $status, progress: $progress)';
+  }
+}
+
+/// @nodoc
+abstract mixin class $Action_JobProgressCopyWith<$Res>
+    implements $ActionCopyWith<$Res> {
+  factory $Action_JobProgressCopyWith(
+          Action_JobProgress value, $Res Function(Action_JobProgress) _then) =
+      _$Action_JobProgressCopyWithImpl;
+  @useResult
+  $Res call({String job, String status, double? progress});
+}
+
+/// @nodoc
+class _$Action_JobProgressCopyWithImpl<$Res>
+    implements $Action_JobProgressCopyWith<$Res> {
+  _$Action_JobProgressCopyWithImpl(this._self, this._then);
+
+  final Action_JobProgress _self;
+  final $Res Function(Action_JobProgress) _then;
+
+  /// Create a copy of Action
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? job = null,
+    Object? status = null,
+    Object? progress = freezed,
+  }) {
+    return _then(Action_JobProgress(
+      job: null == job
+          ? _self.job
+          : job // ignore: cast_nullable_to_non_nullable
+              as String,
+      status: null == status
+          ? _self.status
+          : status // ignore: cast_nullable_to_non_nullable
+              as String,
+      progress: freezed == progress
+          ? _self.progress
+          : progress // ignore: cast_nullable_to_non_nullable
+              as double?,
     ));
   }
 }

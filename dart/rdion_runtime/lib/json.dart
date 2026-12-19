@@ -61,6 +61,12 @@ extension JsonAction on Action {
             "message": message,
             "kind": kind.toJson(),
           },
+        Action_JobProgress(:final job, :final status, :final progress) => {
+            "type": "JobProgress",
+            "job": job,
+            "status": status,
+            "progress": progress,
+          },
       };
 
   static Action fromJson(dynamic value) {
@@ -91,6 +97,12 @@ extension JsonAction on Action {
         return Action.showToast(
           message: value["message"],
           kind: JsonToastKind.fromJson(value["kind"]),
+        );
+      case "JobProgress":
+        return Action.jobProgress(
+          job: value["job"],
+          status: value["status"],
+          progress: (value["progress"] as num?)?.toDouble(),
         );
       default:
         throw FormatException("Unknown Action type: $type");
@@ -1474,6 +1486,11 @@ extension JsonSettingsUI on SettingsUI {
             "type": "Directory",
             "write": write,
           },
+        SettingsUI_Job(:final trigger, :final description) => {
+            "type": "Job",
+            "trigger": trigger,
+            "description": description,
+          },
       };
 
   static SettingsUI fromJson(dynamic value) {
@@ -1503,6 +1520,11 @@ extension JsonSettingsUI on SettingsUI {
         );
       case "Directory":
         return SettingsUI.directory(write: value["write"] ?? false);
+      case "Job":
+        return SettingsUI.job(
+          trigger: value["trigger"],
+          description: value["description"],
+        );
       default:
         throw FormatException("Unknown SettingsUI type: $type");
     }

@@ -297,6 +297,22 @@ pub struct DionExtension {
 }
 
 impl DionExtension {
+    async fn run_task<R>(
+        &self,
+        task: impl FnOnce(oneshot::Sender<Result<R>>) -> Task,
+    ) -> Result<R> {
+        let (send, response) = oneshot::channel();
+        match &*self.data.context.load() {
+            Some(context) => context
+                .send(task(send))
+                .context("Failed to send message to Extension Thread")?,
+            None => bail!("Extension is not enabled"),
+        }
+        response
+            .await
+            .context("The extension stopped before it answered")?
+    }
+
     pub(crate) async fn create(path: PathBuf, manager: &DionExtensionAdapter) -> Result<Self> {
         let (extdata, code) = Self::read_extension(&path).await?;
         let client: Box<dyn ExtensionClient> = manager
@@ -503,27 +519,13 @@ impl Extension for DionExtension {
             data: self.data.clone(),
             old: Some(old),
         };
-        let res: Result<Option<Account>> = match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::Validate {
-                    account,
-                    token,
-                    send,
-                };
-                match context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")
-                {
-                    Ok(()) => match response.await {
-                        Ok(inner) => inner,
-                        Err(e) => Err(anyhow!("Extension validate task was dropped: {e}")),
-                    },
-                    Err(e) => Err(e),
-                }
-            }
-            None => Err(anyhow!("Extension is not enabled")),
-        };
+        let res = self
+            .run_task(|send| Task::Validate {
+                account,
+                token,
+                send,
+            })
+            .await;
         let mut store = self.data.store.write().await;
         let old = restore.old.take().expect("restored only here or on drop");
         let store_account = store
@@ -552,22 +554,13 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<EntryListResult> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::Browse {
-                    page,
-                    settings,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::Browse {
+            page,
+            settings,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn event(
@@ -575,17 +568,8 @@ impl Extension for DionExtension {
         event: EventData,
         token: Option<CancellationToken>,
     ) -> Result<Option<EventResult>> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::Event { event, token, send };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::Event { event, token, send })
+            .await
     }
 
     async fn search(
@@ -595,37 +579,19 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<EntryListResult> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::Search {
-                    page,
-                    filter,
-                    settings,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::Search {
+            page,
+            filter,
+            settings,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn handle_url(&self, url: String, token: Option<CancellationToken>) -> Result<bool> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::HandleUrl { url, token, send };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::HandleUrl { url, token, send })
+            .await
     }
 
     async fn on_entry_activity(
@@ -635,23 +601,14 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<()> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::OnEntryActivity {
-                    activity,
-                    entry,
-                    settings,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::OnEntryActivity {
+            activity,
+            entry,
+            settings,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn detail(
@@ -660,22 +617,13 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<EntryDetailedResult> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::Detail {
-                    entryid,
-                    settings,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::Detail {
+            entryid,
+            settings,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn refresh(
@@ -684,22 +632,13 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<EntryDetailedResult> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::Refresh {
-                    entry,
-                    settings,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::Refresh {
+            entry,
+            settings,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn source(
@@ -708,22 +647,13 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<SourceResult> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::Source {
-                    epid,
-                    settings,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::Source {
+            epid,
+            settings,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn map_entry(
@@ -732,22 +662,13 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<EntryDetailedResult> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::MapEntry {
-                    entry,
-                    settings,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::MapEntry {
+            entry,
+            settings,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn map_source(
@@ -758,24 +679,15 @@ impl Extension for DionExtension {
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<SourceResult> {
-        match &*self.data.context.load() {
-            Some(context) => {
-                let (send, response) = oneshot::channel();
-                let task = Task::ProcessSource {
-                    source,
-                    settings,
-                    epid,
-                    entry,
-                    token,
-                    send,
-                };
-                context
-                    .send(task)
-                    .context("Failed to send message to Extension Thread")?;
-                response.await?
-            }
-            None => bail!("Extension is not enabled"),
-        }
+        self.run_task(|send| Task::ProcessSource {
+            source,
+            settings,
+            epid,
+            entry,
+            token,
+            send,
+        })
+        .await
     }
 
     async fn storage_usage(&self) -> Result<StorageUsage> {

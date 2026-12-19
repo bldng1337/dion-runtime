@@ -356,6 +356,29 @@ export class SettingCustomUI<T extends Settingvalues> extends UI<T> {
 	}
 }
 
+export class JobUI extends UI<number> {
+	constructor(
+		public readonly trigger: string,
+		public readonly description?: string,
+	) {
+		super();
+	}
+	getDefinition(): SettingsUI {
+		return {
+			type: "Job",
+			trigger: this.trigger,
+			description: this.description ?? null,
+		};
+	}
+	fitsDefinition(ui: SettingsUI): boolean {
+		return (
+			ui.type === "Job" &&
+			ui.trigger === this.trigger &&
+			ui.description === (this.description ?? null)
+		);
+	}
+}
+
 export class Slider extends UI<number> {
 	min: number;
 	max: number;

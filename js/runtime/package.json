@@ -1,6 +1,6 @@
 {
 	"name": "@dion-js/runtime",
-	"version": "4.1.0",
+	"version": "4.2.0",
 	"license": "MIT",
 	"description": "Bindings for the dion extension api for node",
 	"main": "index.js",

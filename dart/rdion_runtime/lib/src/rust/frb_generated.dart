@@ -3414,6 +3414,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           message: dco_decode_String(raw[1]),
           kind: dco_decode_toast_kind(raw[2]),
         );
+      case 6:
+        return Action_JobProgress(
+          job: dco_decode_String(raw[1]),
+          status: dco_decode_String(raw[2]),
+          progress: dco_decode_opt_box_autoadd_f_64(raw[3]),
+        );
       default:
         throw Exception("unreachable");
     }
@@ -5141,6 +5147,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return SettingsUI_CustomUI(
           ui: dco_decode_box_autoadd_custom_ui(raw[1]),
         );
+      case 6:
+        return SettingsUI_Job(
+          trigger: dco_decode_String(raw[1]),
+          description: dco_decode_opt_String(raw[2]),
+        );
       default:
         throw Exception("unreachable");
     }
@@ -5654,6 +5665,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_message = sse_decode_String(deserializer);
         var var_kind = sse_decode_toast_kind(deserializer);
         return Action_ShowToast(message: var_message, kind: var_kind);
+      case 6:
+        var var_job = sse_decode_String(deserializer);
+        var var_status = sse_decode_String(deserializer);
+        var var_progress = sse_decode_opt_box_autoadd_f_64(deserializer);
+        return Action_JobProgress(
+            job: var_job, status: var_status, progress: var_progress);
       default:
         throw UnimplementedError('');
     }
@@ -7826,6 +7843,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 5:
         var var_ui = sse_decode_box_autoadd_custom_ui(deserializer);
         return SettingsUI_CustomUI(ui: var_ui);
+      case 6:
+        var var_trigger = sse_decode_String(deserializer);
+        var var_description = sse_decode_opt_String(deserializer);
+        return SettingsUI_Job(
+            trigger: var_trigger, description: var_description);
       default:
         throw UnimplementedError('');
     }
@@ -8720,6 +8742,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(5, serializer);
         sse_encode_String(message, serializer);
         sse_encode_toast_kind(kind, serializer);
+      case Action_JobProgress(
+          job: final job,
+          status: final status,
+          progress: final progress
+        ):
+        sse_encode_i_32(6, serializer);
+        sse_encode_String(job, serializer);
+        sse_encode_String(status, serializer);
+        sse_encode_opt_box_autoadd_f_64(progress, serializer);
     }
   }
 
@@ -10635,6 +10666,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case SettingsUI_CustomUI(ui: final ui):
         sse_encode_i_32(5, serializer);
         sse_encode_box_autoadd_custom_ui(ui, serializer);
+      case SettingsUI_Job(
+          trigger: final trigger,
+          description: final description
+        ):
+        sse_encode_i_32(6, serializer);
+        sse_encode_String(trigger, serializer);
+        sse_encode_opt_String(description, serializer);
     }
   }
 

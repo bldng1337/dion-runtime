@@ -1,4 +1,7 @@
+use std::time::Duration;
+
 use boa_engine::Context as JSContext;
+use futures_lite::StreamExt;
 use tokio::{
     runtime::Builder,
     sync::{
@@ -10,10 +13,15 @@ use tokio::{
 
 use anyhow::{Context, Result};
 
+use crate::js_loop::{JsLoop, LocalBoxFuture};
+
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
+
 #[async_trait::async_trait(?Send)]
 pub trait JSExecutor<T> {
     async fn init(&self) -> Result<JSContext>;
-    async fn handle(&self, value: T, context: &mut JSContext);
+    /// Runs beside the other tasks on the same loop.
+    async fn handle(&self, value: T, js: &JsLoop<'_>);
 }
 
 #[derive(Debug)]
@@ -26,7 +34,7 @@ impl<T: Send + Sync + 'static> ThreadedJSContext<T> {
         executor: E,
     ) -> Result<ThreadedJSContext<T>> {
         let (initsend, initresponse) = oneshot::channel();
-        let (sender, mut recv) = unbounded_channel::<T>();
+        let (sender, recv) = unbounded_channel::<T>();
         std::thread::spawn(move || {
             let rt = match Builder::new_current_thread().enable_all().build() {
                 Ok(rt) => rt,
@@ -39,18 +47,27 @@ impl<T: Send + Sync + 'static> ThreadedJSContext<T> {
             let executor = executor;
             local.spawn_local(async move {
                 let mut context: JSContext = match executor.init().await {
-                    Ok(context) => {
+                    Ok(context) => context,
+                    Err(err) => {
+                        let _ = initsend.send(Err(err));
+                        return;
+                    }
+                };
+                let js = match JsLoop::new(&mut context) {
+                    Ok(js) => {
                         let _ = initsend.send(Ok(()));
-                        context
+                        js
                     }
                     Err(err) => {
                         let _ = initsend.send(Err(err));
                         return;
                     }
                 };
-                while let Some(value) = recv.recv().await {
-                    executor.handle(value, &mut context).await;
-                }
+                let tasks = futures_lite::stream::unfold(recv, async |mut recv| {
+                    recv.recv().await.map(|value| (value, recv))
+                })
+                .map(|value| -> LocalBoxFuture<'_, ()> { executor.handle(value, &js) });
+                js.serve(tasks, Some(SHUTDOWN_GRACE)).await;
             });
             rt.block_on(local);
         });
