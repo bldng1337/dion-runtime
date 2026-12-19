@@ -1,10 +1,26 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { file } from "bun";
 import { parseArgs, publishRelease } from "../src/publish/release.ts";
 import { parseRepoRef } from "../src/utils/github.ts";
+
+// GitHub Actions sets these, and they take precedence over the fixture's
+// package.json when resolving the target repository and API host.
+const ciEnv = ["GITHUB_REPOSITORY", "GITHUB_API_URL"] as const;
+const savedEnv = new Map<string, string | undefined>();
+beforeAll(() => {
+	for (const key of ciEnv) {
+		savedEnv.set(key, process.env[key]);
+		delete process.env[key];
+	}
+});
+afterAll(() => {
+	for (const [key, value] of savedEnv) {
+		if (value !== undefined) process.env[key] = value;
+	}
+});
 
 type RecordedRequest = {
 	method: string;

@@ -20,7 +20,7 @@
     },
     "js/extension_types": {
       "name": "@dion-js/extension-types",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "dependencies": {
         "@dion-js/runtime-types": "workspace:*",
         "valibot": "catalog:",
@@ -28,7 +28,7 @@
     },
     "js/lib": {
       "name": "@dion-js/runtime-lib",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "devDependencies": {
         "@biomejs/biome": "catalog:",
         "@dion-js/config": "workspace:*",
@@ -78,7 +78,7 @@
     },
     "js/runtime": {
       "name": "@dion-js/runtime",
-      "version": "3.0.1",
+      "version": "4.0.0",
       "dependencies": {
         "@dion-js/runtime-types": "workspace:*",
       },
@@ -93,14 +93,14 @@
     },
     "js/runtime_types": {
       "name": "@dion-js/runtime-types",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "devDependencies": {
         "@js-temporal/polyfill": "^0.5.1",
       },
     },
     "js/test_utils": {
       "name": "@dion-js/extension-test-utils",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@dion-js/extension-types": "workspace:*",
         "@dion-js/runtime-types": "workspace:*",
