@@ -42,6 +42,7 @@ use dion_runtime::data::custom_ui::*;
 use dion_runtime::data::extension::*;
 use dion_runtime::data::extension_manager::*;
 use dion_runtime::data::extension_repo::*;
+use dion_runtime::data::library::*;
 use dion_runtime::data::permission::*;
 use dion_runtime::data::settings::*;
 use dion_runtime::data::source::*;
@@ -201,72 +202,27 @@ fn wire__crate__api__client__ExtensionClient_init_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "ExtensionClient_init",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_load_data = decode_DartFn_Inputs_String_Output_String_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_store_data = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_load_data_secure = decode_DartFn_Inputs_String_Output_String_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_store_data_secure =
-                decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
-                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-                );
-            let api_do_action = decode_DartFn_Inputs_action_Output_unit_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_request_permission =
-                decode_DartFn_Inputs_permission_opt_String_Output_bool_AnyhowException(
-                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-                );
-            let api_get_path = decode_DartFn_Inputs__Output_String_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_set_entry_setting =
-                decode_DartFn_Inputs_entry_id_String_setting_value_Output_unit_AnyhowException(
-                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-                );
-            let api_store_set = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, ()>((move || {
-                    let output_ok =
-                        Result::<_, ()>::Ok(crate::api::client::ExtensionClient::init(
-                            api_load_data,
-                            api_store_data,
-                            api_load_data_secure,
-                            api_store_data_secure,
-                            api_do_action,
-                            api_request_permission,
-                            api_get_path,
-                            api_set_entry_setting,
-                            api_store_set,
-                        ))?;
-                    Ok(output_ok)
-                })())
-            }
-        },
-    )
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "ExtensionClient_init", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || { 
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_load_data = decode_DartFn_Inputs_String_Output_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_store_data = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_load_data_secure = decode_DartFn_Inputs_String_Output_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_store_data_secure = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_do_action = decode_DartFn_Inputs_action_Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_request_permission = decode_DartFn_Inputs_permission_opt_String_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_get_path = decode_DartFn_Inputs__Output_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_set_entry_setting = decode_DartFn_Inputs_entry_id_String_setting_value_Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_store_set = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_get_library_entries = decode_DartFn_Inputs__Output_opt_list_library_entry_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_set_entry_rating = decode_DartFn_Inputs_entry_id_opt_box_autoadd_f_64_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_set_entry_status = decode_DartFn_Inputs_entry_id_opt_box_autoadd_track_status_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_import_entries = decode_DartFn_Inputs_list_entry_import_Output_opt_list_import_result_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_remove_entry = decode_DartFn_Inputs_entry_id_Output_opt_box_autoadd_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context|  {
+                    transform_result_sse::<_, ()>((move ||  {
+                         let output_ok = Result::<_,()>::Ok(crate::api::client::ExtensionClient::init(api_load_data, api_store_data, api_load_data_secure, api_store_data_secure, api_do_action, api_request_permission, api_get_path, api_set_entry_setting, api_store_set, api_get_library_entries, api_set_entry_rating, api_set_entry_status, api_import_entries, api_remove_entry))?;   Ok(output_ok)
+                    })())
+                } })
 }
 fn wire__crate__api__client__ManagerClient_init_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -1705,6 +1661,8 @@ fn wire__crate__api__extension__ProxyExtension_map_source_impl(
             >>::sse_decode(&mut deserializer);
             let api_source = <dion_runtime::data::source::Source>::sse_decode(&mut deserializer);
             let api_epid = <dion_runtime::data::source::EpisodeId>::sse_decode(&mut deserializer);
+            let api_entry =
+                <dion_runtime::data::source::EntryDetailed>::sse_decode(&mut deserializer);
             let api_settings = <std::collections::HashMap<
                 String,
                 dion_runtime::data::settings::Setting,
@@ -1735,6 +1693,7 @@ fn wire__crate__api__extension__ProxyExtension_map_source_impl(
                             &*api_that_guard,
                             api_source,
                             api_epid,
+                            api_entry,
                             api_settings,
                             api_token,
                         )
@@ -3630,6 +3589,15 @@ const _: fn() = || {
         dion_runtime::data::activity::EntryActivity::EpisodeActivity { progress } => {
             let _: i32 = progress;
         }
+        dion_runtime::data::activity::EntryActivity::RatingActivity { rating } => {
+            let _: Option<f64> = rating;
+        }
+        dion_runtime::data::activity::EntryActivity::NoteActivity { note } => {
+            let _: Option<String> = note;
+        }
+        dion_runtime::data::activity::EntryActivity::StatusActivity { status } => {
+            let _: Option<dion_runtime::data::library::TrackStatus> = status;
+        }
     }
     {
         let EntryDetailed = None::<dion_runtime::data::source::EntryDetailed>.unwrap();
@@ -3661,6 +3629,17 @@ const _: fn() = || {
         let EntryId = None::<dion_runtime::data::source::EntryId>.unwrap();
         let _: String = EntryId.uid;
         let _: Option<String> = EntryId.iddata;
+    }
+    {
+        let EntryImport = None::<dion_runtime::data::library::EntryImport>.unwrap();
+        let _: dion_runtime::data::source::EntryDetailed = EntryImport.entry;
+        let _: std::collections::HashMap<String, dion_runtime::data::settings::Setting> =
+            EntryImport.settings;
+        let _: std::collections::HashMap<String, dion_runtime::data::settings::Setting> =
+            EntryImport.entry_settings;
+        let _: Option<dion_runtime::data::library::TrackStatus> = EntryImport.status;
+        let _: Option<i32> = EntryImport.progress;
+        let _: Option<f64> = EntryImport.rating;
     }
     {
         let EntryList = None::<dion_runtime::data::source::EntryList>.unwrap();
@@ -3760,8 +3739,12 @@ const _: fn() = || {
         let _: String = ExtensionRepo.url;
     }
     match None::<dion_runtime::data::extension::ExtensionType>.unwrap() {
-        dion_runtime::data::extension::ExtensionType::EntryProvider { has_search } => {
+        dion_runtime::data::extension::ExtensionType::EntryProvider {
+            has_search,
+            has_sources,
+        } => {
             let _: bool = has_search;
+            let _: bool = has_sources;
         }
         dion_runtime::data::extension::ExtensionType::SourceProcessor {
             sourcetypes,
@@ -3788,6 +3771,18 @@ const _: fn() = || {
         let _: i32 = ImageListAudio.from;
         let _: i32 = ImageListAudio.to;
     }
+    match None::<dion_runtime::data::library::ImportResult>.unwrap() {
+        dion_runtime::data::library::ImportResult::Added { id } => {
+            let _: dion_runtime::data::source::EntryId = id;
+        }
+        dion_runtime::data::library::ImportResult::Exists { id } => {
+            let _: dion_runtime::data::source::EntryId = id;
+        }
+        dion_runtime::data::library::ImportResult::Failed { id, error } => {
+            let _: dion_runtime::data::source::EntryId = id;
+            let _: String = error;
+        }
+    }
     match None::<dion_runtime::data::action::Interaction>.unwrap() {
         dion_runtime::data::action::Interaction::Invoke { handler, payload } => {
             let _: String = handler;
@@ -3797,6 +3792,17 @@ const _: fn() = || {
             let _: String = key;
             let _: String = value;
         }
+    }
+    {
+        let LibraryEntry = None::<dion_runtime::data::library::LibraryEntry>.unwrap();
+        let _: dion_runtime::data::source::EntryDetailed = LibraryEntry.entry;
+        let _: std::collections::HashMap<String, dion_runtime::data::settings::Setting> =
+            LibraryEntry.settings;
+        let _: bool = LibraryEntry.bound;
+        let _: Option<f64> = LibraryEntry.rating;
+        let _: Option<String> = LibraryEntry.note;
+        let _: Option<dion_runtime::data::library::TrackStatus> = LibraryEntry.status;
+        let _: i32 = LibraryEntry.progress;
     }
     {
         let Link = None::<dion_runtime::data::source::Link>.unwrap();
@@ -3840,6 +3846,10 @@ const _: fn() = || {
         }
         dion_runtime::data::permission::Permission::ActionPopup => {}
         dion_runtime::data::permission::Permission::ArbitraryNetwork => {}
+        dion_runtime::data::permission::Permission::Library { write } => {
+            let _: bool = write;
+        }
+        dion_runtime::data::permission::Permission::LibraryImport => {}
     }
     {
         let PopupAction = None::<dion_runtime::data::action::PopupAction>.unwrap();
@@ -4106,6 +4116,42 @@ fn decode_DartFn_Inputs__Output_String_AnyhowException(
         flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
     }
 }
+fn decode_DartFn_Inputs__Output_opt_list_library_entry_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<Vec<dion_runtime::data::library::LibraryEntry>>>
+{
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+    ) -> Option<Vec<dion_runtime::data::library::LibraryEntry>> {
+        let args = vec![];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(
+                <Option<Vec<dion_runtime::data::library::LibraryEntry>>>::sse_decode(
+                    &mut deserializer,
+                ),
+            ),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move || {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
+    }
+}
 fn decode_DartFn_Inputs_action_Output_unit_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn(dion_runtime::data::action::Action) -> flutter_rust_bridge::DartFnFuture<()> {
@@ -4135,6 +4181,42 @@ fn decode_DartFn_Inputs_action_Output_unit_AnyhowException(
     }
 
     move |arg0: dion_runtime::data::action::Action| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_entry_id_Output_opt_box_autoadd_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(dion_runtime::data::source::EntryId) -> flutter_rust_bridge::DartFnFuture<Option<bool>>
+{
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: dion_runtime::data::source::EntryId,
+    ) -> Option<bool> {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<Option<bool>>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: dion_runtime::data::source::EntryId| {
         flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
             dart_opaque.clone(),
             arg0,
@@ -4190,6 +4272,104 @@ fn decode_DartFn_Inputs_entry_id_String_setting_value_Output_unit_AnyhowExceptio
         ))
     }
 }
+fn decode_DartFn_Inputs_entry_id_opt_box_autoadd_f_64_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(
+    dion_runtime::data::source::EntryId,
+    Option<f64>,
+    Option<chrono::DateTime<chrono::Utc>>,
+) -> flutter_rust_bridge::DartFnFuture<Option<bool>> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: dion_runtime::data::source::EntryId,
+        arg1: Option<f64>,
+        arg2: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Option<bool> {
+        let args = vec![
+            arg0.into_into_dart().into_dart(),
+            arg1.into_into_dart().into_dart(),
+            arg2.into_into_dart().into_dart(),
+        ];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<Option<bool>>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: dion_runtime::data::source::EntryId,
+          arg1: Option<f64>,
+          arg2: Option<chrono::DateTime<chrono::Utc>>| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+            arg1,
+            arg2,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_entry_id_opt_box_autoadd_track_status_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(
+    dion_runtime::data::source::EntryId,
+    Option<dion_runtime::data::library::TrackStatus>,
+    Option<chrono::DateTime<chrono::Utc>>,
+) -> flutter_rust_bridge::DartFnFuture<Option<bool>> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: dion_runtime::data::source::EntryId,
+        arg1: Option<dion_runtime::data::library::TrackStatus>,
+        arg2: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Option<bool> {
+        let args = vec![
+            arg0.into_into_dart().into_dart(),
+            arg1.into_into_dart().into_dart(),
+            arg2.into_into_dart().into_dart(),
+        ];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<Option<bool>>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: dion_runtime::data::source::EntryId,
+          arg1: Option<dion_runtime::data::library::TrackStatus>,
+          arg2: Option<chrono::DateTime<chrono::Utc>>| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+            arg1,
+            arg2,
+        ))
+    }
+}
 fn decode_DartFn_Inputs_extension_data_Output_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExtensionClient_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn(
@@ -4221,6 +4401,48 @@ fn decode_DartFn_Inputs_extension_data_Output_Auto_Owned_RustOpaque_flutter_rust
     }
 
     move |arg0: dion_runtime::data::extension::ExtensionData| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_list_entry_import_Output_opt_list_import_result_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(
+    Vec<dion_runtime::data::library::EntryImport>,
+)
+    -> flutter_rust_bridge::DartFnFuture<Option<Vec<dion_runtime::data::library::ImportResult>>> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: Vec<dion_runtime::data::library::EntryImport>,
+    ) -> Option<Vec<dion_runtime::data::library::ImportResult>> {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(
+                <Option<Vec<dion_runtime::data::library::ImportResult>>>::sse_decode(
+                    &mut deserializer,
+                ),
+            ),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: Vec<dion_runtime::data::library::EntryImport>| {
         flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
             dart_opaque.clone(),
             arg0,
@@ -4526,6 +4748,19 @@ impl CstDecode<dion_runtime::data::action::ToastKind> for i32 {
             2 => dion_runtime::data::action::ToastKind::Warning,
             3 => dion_runtime::data::action::ToastKind::Error,
             _ => unreachable!("Invalid variant for ToastKind: {}", self),
+        }
+    }
+}
+impl CstDecode<dion_runtime::data::library::TrackStatus> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> dion_runtime::data::library::TrackStatus {
+        match self {
+            0 => dion_runtime::data::library::TrackStatus::Current,
+            1 => dion_runtime::data::library::TrackStatus::Completed,
+            2 => dion_runtime::data::library::TrackStatus::Planning,
+            3 => dion_runtime::data::library::TrackStatus::Paused,
+            4 => dion_runtime::data::library::TrackStatus::Dropped,
+            _ => unreachable!("Invalid variant for TrackStatus: {}", self),
         }
     }
 }
@@ -5567,6 +5802,25 @@ impl SseDecode for dion_runtime::data::activity::EntryActivity {
                     progress: var_progress,
                 };
             }
+            1 => {
+                let mut var_rating = <Option<f64>>::sse_decode(deserializer);
+                return dion_runtime::data::activity::EntryActivity::RatingActivity {
+                    rating: var_rating,
+                };
+            }
+            2 => {
+                let mut var_note = <Option<String>>::sse_decode(deserializer);
+                return dion_runtime::data::activity::EntryActivity::NoteActivity {
+                    note: var_note,
+                };
+            }
+            3 => {
+                let mut var_status =
+                    <Option<dion_runtime::data::library::TrackStatus>>::sse_decode(deserializer);
+                return dion_runtime::data::activity::EntryActivity::StatusActivity {
+                    status: var_status,
+                };
+            }
             _ => {
                 unimplemented!("");
             }
@@ -5641,6 +5895,33 @@ impl SseDecode for dion_runtime::data::source::EntryId {
         return dion_runtime::data::source::EntryId {
             uid: var_uid,
             iddata: var_iddata,
+        };
+    }
+}
+
+impl SseDecode for dion_runtime::data::library::EntryImport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_entry = <dion_runtime::data::source::EntryDetailed>::sse_decode(deserializer);
+        let mut var_settings = <std::collections::HashMap<
+            String,
+            dion_runtime::data::settings::Setting,
+        >>::sse_decode(deserializer);
+        let mut var_entrySettings = <std::collections::HashMap<
+            String,
+            dion_runtime::data::settings::Setting,
+        >>::sse_decode(deserializer);
+        let mut var_status =
+            <Option<dion_runtime::data::library::TrackStatus>>::sse_decode(deserializer);
+        let mut var_progress = <Option<i32>>::sse_decode(deserializer);
+        let mut var_rating = <Option<f64>>::sse_decode(deserializer);
+        return dion_runtime::data::library::EntryImport {
+            entry: var_entry,
+            settings: var_settings,
+            entry_settings: var_entrySettings,
+            status: var_status,
+            progress: var_progress,
+            rating: var_rating,
         };
     }
 }
@@ -5878,8 +6159,10 @@ impl SseDecode for dion_runtime::data::extension::ExtensionType {
         match tag_ {
             0 => {
                 let mut var_hasSearch = <bool>::sse_decode(deserializer);
+                let mut var_hasSources = <bool>::sse_decode(deserializer);
                 return dion_runtime::data::extension::ExtensionType::EntryProvider {
                     has_search: var_hasSearch,
+                    has_sources: var_hasSources,
                 };
             }
             1 => {
@@ -5957,6 +6240,34 @@ impl SseDecode for dion_runtime::data::source::ImageListAudio {
     }
 }
 
+impl SseDecode for dion_runtime::data::library::ImportResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_id = <dion_runtime::data::source::EntryId>::sse_decode(deserializer);
+                return dion_runtime::data::library::ImportResult::Added { id: var_id };
+            }
+            1 => {
+                let mut var_id = <dion_runtime::data::source::EntryId>::sse_decode(deserializer);
+                return dion_runtime::data::library::ImportResult::Exists { id: var_id };
+            }
+            2 => {
+                let mut var_id = <dion_runtime::data::source::EntryId>::sse_decode(deserializer);
+                let mut var_error = <String>::sse_decode(deserializer);
+                return dion_runtime::data::library::ImportResult::Failed {
+                    id: var_id,
+                    error: var_error,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseDecode for dion_runtime::data::action::Interaction {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5989,6 +6300,32 @@ impl SseDecode for isize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i64::<NativeEndian>().unwrap() as _
+    }
+}
+
+impl SseDecode for dion_runtime::data::library::LibraryEntry {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_entry = <dion_runtime::data::source::EntryDetailed>::sse_decode(deserializer);
+        let mut var_settings = <std::collections::HashMap<
+            String,
+            dion_runtime::data::settings::Setting,
+        >>::sse_decode(deserializer);
+        let mut var_bound = <bool>::sse_decode(deserializer);
+        let mut var_rating = <Option<f64>>::sse_decode(deserializer);
+        let mut var_note = <Option<String>>::sse_decode(deserializer);
+        let mut var_status =
+            <Option<dion_runtime::data::library::TrackStatus>>::sse_decode(deserializer);
+        let mut var_progress = <i32>::sse_decode(deserializer);
+        return dion_runtime::data::library::LibraryEntry {
+            entry: var_entry,
+            settings: var_settings,
+            bound: var_bound,
+            rating: var_rating,
+            note: var_note,
+            status: var_status,
+            progress: var_progress,
+        };
     }
 }
 
@@ -6113,6 +6450,20 @@ impl SseDecode for Vec<dion_runtime::data::source::Entry> {
     }
 }
 
+impl SseDecode for Vec<dion_runtime::data::library::EntryImport> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<dion_runtime::data::library::EntryImport>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<dion_runtime::data::source::Episode> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6162,6 +6513,34 @@ impl SseDecode for Vec<dion_runtime::data::source::ImageListAudio> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<dion_runtime::data::source::ImageListAudio>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<dion_runtime::data::library::ImportResult> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<dion_runtime::data::library::ImportResult>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<dion_runtime::data::library::LibraryEntry> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<dion_runtime::data::library::LibraryEntry>::sse_decode(
                 deserializer,
             ));
         }
@@ -6792,6 +7171,19 @@ impl SseDecode for Option<dion_runtime::data::source::TextStyle> {
     }
 }
 
+impl SseDecode for Option<dion_runtime::data::library::TrackStatus> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<dion_runtime::data::library::TrackStatus>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6879,6 +7271,32 @@ impl SseDecode for Option<Vec<dion_runtime::data::source::ImageListAudio>> {
     }
 }
 
+impl SseDecode for Option<Vec<dion_runtime::data::library::ImportResult>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(
+                <Vec<dion_runtime::data::library::ImportResult>>::sse_decode(deserializer),
+            );
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<Vec<dion_runtime::data::library::LibraryEntry>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(
+                <Vec<dion_runtime::data::library::LibraryEntry>>::sse_decode(deserializer),
+            );
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<Vec<dion_runtime::data::permission::Permission>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -6956,6 +7374,13 @@ impl SseDecode for dion_runtime::data::permission::Permission {
             }
             3 => {
                 return dion_runtime::data::permission::Permission::ArbitraryNetwork;
+            }
+            4 => {
+                let mut var_write = <bool>::sse_decode(deserializer);
+                return dion_runtime::data::permission::Permission::Library { write: var_write };
+            }
+            5 => {
+                return dion_runtime::data::permission::Permission::LibraryImport;
             }
             _ => {
                 unimplemented!("");
@@ -7484,6 +7909,21 @@ impl SseDecode for dion_runtime::data::action::ToastKind {
             2 => dion_runtime::data::action::ToastKind::Warning,
             3 => dion_runtime::data::action::ToastKind::Error,
             _ => unreachable!("Invalid variant for ToastKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for dion_runtime::data::library::TrackStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => dion_runtime::data::library::TrackStatus::Current,
+            1 => dion_runtime::data::library::TrackStatus::Completed,
+            2 => dion_runtime::data::library::TrackStatus::Planning,
+            3 => dion_runtime::data::library::TrackStatus::Paused,
+            4 => dion_runtime::data::library::TrackStatus::Dropped,
+            _ => unreachable!("Invalid variant for TrackStatus: {}", inner),
         };
     }
 }
@@ -8377,6 +8817,15 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::activity::
             dion_runtime::data::activity::EntryActivity::EpisodeActivity { progress } => {
                 [0.into_dart(), progress.into_into_dart().into_dart()].into_dart()
             }
+            dion_runtime::data::activity::EntryActivity::RatingActivity { rating } => {
+                [1.into_dart(), rating.into_into_dart().into_dart()].into_dart()
+            }
+            dion_runtime::data::activity::EntryActivity::NoteActivity { note } => {
+                [2.into_dart(), note.into_into_dart().into_dart()].into_dart()
+            }
+            dion_runtime::data::activity::EntryActivity::StatusActivity { status } => {
+                [3.into_dart(), status.into_into_dart().into_dart()].into_dart()
+            }
             _ => {
                 unimplemented!("");
             }
@@ -8469,6 +8918,31 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::source::En
     for dion_runtime::data::source::EntryId
 {
     fn into_into_dart(self) -> FrbWrapper<dion_runtime::data::source::EntryId> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::library::EntryImport> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.entry.into_into_dart().into_dart(),
+            self.0.settings.into_into_dart().into_dart(),
+            self.0.entry_settings.into_into_dart().into_dart(),
+            self.0.status.into_into_dart().into_dart(),
+            self.0.progress.into_into_dart().into_dart(),
+            self.0.rating.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<dion_runtime::data::library::EntryImport>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::library::EntryImport>>
+    for dion_runtime::data::library::EntryImport
+{
+    fn into_into_dart(self) -> FrbWrapper<dion_runtime::data::library::EntryImport> {
         self.into()
     }
 }
@@ -8761,9 +9235,15 @@ impl
 impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::extension::ExtensionType> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
-            dion_runtime::data::extension::ExtensionType::EntryProvider { has_search } => {
-                [0.into_dart(), has_search.into_into_dart().into_dart()].into_dart()
-            }
+            dion_runtime::data::extension::ExtensionType::EntryProvider {
+                has_search,
+                has_sources,
+            } => [
+                0.into_dart(),
+                has_search.into_into_dart().into_dart(),
+                has_sources.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             dion_runtime::data::extension::ExtensionType::SourceProcessor {
                 sourcetypes,
                 opentype,
@@ -8825,6 +9305,39 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::source::Im
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::library::ImportResult> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            dion_runtime::data::library::ImportResult::Added { id } => {
+                [0.into_dart(), id.into_into_dart().into_dart()].into_dart()
+            }
+            dion_runtime::data::library::ImportResult::Exists { id } => {
+                [1.into_dart(), id.into_into_dart().into_dart()].into_dart()
+            }
+            dion_runtime::data::library::ImportResult::Failed { id, error } => [
+                2.into_dart(),
+                id.into_into_dart().into_dart(),
+                error.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<dion_runtime::data::library::ImportResult>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::library::ImportResult>>
+    for dion_runtime::data::library::ImportResult
+{
+    fn into_into_dart(self) -> FrbWrapper<dion_runtime::data::library::ImportResult> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::action::Interaction> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self.0 {
@@ -8854,6 +9367,32 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::action::In
     for dion_runtime::data::action::Interaction
 {
     fn into_into_dart(self) -> FrbWrapper<dion_runtime::data::action::Interaction> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::library::LibraryEntry> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.entry.into_into_dart().into_dart(),
+            self.0.settings.into_into_dart().into_dart(),
+            self.0.bound.into_into_dart().into_dart(),
+            self.0.rating.into_into_dart().into_dart(),
+            self.0.note.into_into_dart().into_dart(),
+            self.0.status.into_into_dart().into_dart(),
+            self.0.progress.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<dion_runtime::data::library::LibraryEntry>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::library::LibraryEntry>>
+    for dion_runtime::data::library::LibraryEntry
+{
+    fn into_into_dart(self) -> FrbWrapper<dion_runtime::data::library::LibraryEntry> {
         self.into()
     }
 }
@@ -9035,6 +9574,12 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::permission
             dion_runtime::data::permission::Permission::ActionPopup => [2.into_dart()].into_dart(),
             dion_runtime::data::permission::Permission::ArbitraryNetwork => {
                 [3.into_dart()].into_dart()
+            }
+            dion_runtime::data::permission::Permission::Library { write } => {
+                [4.into_dart(), write.into_into_dart().into_dart()].into_dart()
+            }
+            dion_runtime::data::permission::Permission::LibraryImport => {
+                [5.into_dart()].into_dart()
             }
             _ => {
                 unimplemented!("");
@@ -9676,6 +10221,30 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::action::To
     for dion_runtime::data::action::ToastKind
 {
     fn into_into_dart(self) -> FrbWrapper<dion_runtime::data::action::ToastKind> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<dion_runtime::data::library::TrackStatus> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            dion_runtime::data::library::TrackStatus::Current => 0.into_dart(),
+            dion_runtime::data::library::TrackStatus::Completed => 1.into_dart(),
+            dion_runtime::data::library::TrackStatus::Planning => 2.into_dart(),
+            dion_runtime::data::library::TrackStatus::Paused => 3.into_dart(),
+            dion_runtime::data::library::TrackStatus::Dropped => 4.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<dion_runtime::data::library::TrackStatus>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<dion_runtime::data::library::TrackStatus>>
+    for dion_runtime::data::library::TrackStatus
+{
+    fn into_into_dart(self) -> FrbWrapper<dion_runtime::data::library::TrackStatus> {
         self.into()
     }
 }
@@ -10598,6 +11167,18 @@ impl SseEncode for dion_runtime::data::activity::EntryActivity {
                 <i32>::sse_encode(0, serializer);
                 <i32>::sse_encode(progress, serializer);
             }
+            dion_runtime::data::activity::EntryActivity::RatingActivity { rating } => {
+                <i32>::sse_encode(1, serializer);
+                <Option<f64>>::sse_encode(rating, serializer);
+            }
+            dion_runtime::data::activity::EntryActivity::NoteActivity { note } => {
+                <i32>::sse_encode(2, serializer);
+                <Option<String>>::sse_encode(note, serializer);
+            }
+            dion_runtime::data::activity::EntryActivity::StatusActivity { status } => {
+                <i32>::sse_encode(3, serializer);
+                <Option<dion_runtime::data::library::TrackStatus>>::sse_encode(status, serializer);
+            }
             _ => {
                 unimplemented!("");
             }
@@ -10644,6 +11225,24 @@ impl SseEncode for dion_runtime::data::source::EntryId {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.uid, serializer);
         <Option<String>>::sse_encode(self.iddata, serializer);
+    }
+}
+
+impl SseEncode for dion_runtime::data::library::EntryImport {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <dion_runtime::data::source::EntryDetailed>::sse_encode(self.entry, serializer);
+        <std::collections::HashMap<String, dion_runtime::data::settings::Setting>>::sse_encode(
+            self.settings,
+            serializer,
+        );
+        <std::collections::HashMap<String, dion_runtime::data::settings::Setting>>::sse_encode(
+            self.entry_settings,
+            serializer,
+        );
+        <Option<dion_runtime::data::library::TrackStatus>>::sse_encode(self.status, serializer);
+        <Option<i32>>::sse_encode(self.progress, serializer);
+        <Option<f64>>::sse_encode(self.rating, serializer);
     }
 }
 
@@ -10817,9 +11416,13 @@ impl SseEncode for dion_runtime::data::extension::ExtensionType {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         match self {
-            dion_runtime::data::extension::ExtensionType::EntryProvider { has_search } => {
+            dion_runtime::data::extension::ExtensionType::EntryProvider {
+                has_search,
+                has_sources,
+            } => {
                 <i32>::sse_encode(0, serializer);
                 <bool>::sse_encode(has_search, serializer);
+                <bool>::sse_encode(has_sources, serializer);
             }
             dion_runtime::data::extension::ExtensionType::SourceProcessor {
                 sourcetypes,
@@ -10888,6 +11491,30 @@ impl SseEncode for dion_runtime::data::source::ImageListAudio {
     }
 }
 
+impl SseEncode for dion_runtime::data::library::ImportResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            dion_runtime::data::library::ImportResult::Added { id } => {
+                <i32>::sse_encode(0, serializer);
+                <dion_runtime::data::source::EntryId>::sse_encode(id, serializer);
+            }
+            dion_runtime::data::library::ImportResult::Exists { id } => {
+                <i32>::sse_encode(1, serializer);
+                <dion_runtime::data::source::EntryId>::sse_encode(id, serializer);
+            }
+            dion_runtime::data::library::ImportResult::Failed { id, error } => {
+                <i32>::sse_encode(2, serializer);
+                <dion_runtime::data::source::EntryId>::sse_encode(id, serializer);
+                <String>::sse_encode(error, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseEncode for dion_runtime::data::action::Interaction {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -10916,6 +11543,22 @@ impl SseEncode for isize {
             .cursor
             .write_i64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for dion_runtime::data::library::LibraryEntry {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <dion_runtime::data::source::EntryDetailed>::sse_encode(self.entry, serializer);
+        <std::collections::HashMap<String, dion_runtime::data::settings::Setting>>::sse_encode(
+            self.settings,
+            serializer,
+        );
+        <bool>::sse_encode(self.bound, serializer);
+        <Option<f64>>::sse_encode(self.rating, serializer);
+        <Option<String>>::sse_encode(self.note, serializer);
+        <Option<dion_runtime::data::library::TrackStatus>>::sse_encode(self.status, serializer);
+        <i32>::sse_encode(self.progress, serializer);
     }
 }
 
@@ -11007,6 +11650,16 @@ impl SseEncode for Vec<dion_runtime::data::source::Entry> {
     }
 }
 
+impl SseEncode for Vec<dion_runtime::data::library::EntryImport> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <dion_runtime::data::library::EntryImport>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<dion_runtime::data::source::Episode> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11043,6 +11696,26 @@ impl SseEncode for Vec<dion_runtime::data::source::ImageListAudio> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <dion_runtime::data::source::ImageListAudio>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<dion_runtime::data::library::ImportResult> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <dion_runtime::data::library::ImportResult>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<dion_runtime::data::library::LibraryEntry> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <dion_runtime::data::library::LibraryEntry>::sse_encode(item, serializer);
         }
     }
 }
@@ -11556,6 +12229,16 @@ impl SseEncode for Option<dion_runtime::data::source::TextStyle> {
     }
 }
 
+impl SseEncode for Option<dion_runtime::data::library::TrackStatus> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <dion_runtime::data::library::TrackStatus>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11626,6 +12309,26 @@ impl SseEncode for Option<Vec<dion_runtime::data::source::ImageListAudio>> {
     }
 }
 
+impl SseEncode for Option<Vec<dion_runtime::data::library::ImportResult>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<dion_runtime::data::library::ImportResult>>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<Vec<dion_runtime::data::library::LibraryEntry>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<dion_runtime::data::library::LibraryEntry>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<dion_runtime::data::permission::Permission>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -11682,6 +12385,13 @@ impl SseEncode for dion_runtime::data::permission::Permission {
             }
             dion_runtime::data::permission::Permission::ArbitraryNetwork => {
                 <i32>::sse_encode(3, serializer);
+            }
+            dion_runtime::data::permission::Permission::Library { write } => {
+                <i32>::sse_encode(4, serializer);
+                <bool>::sse_encode(write, serializer);
+            }
+            dion_runtime::data::permission::Permission::LibraryImport => {
+                <i32>::sse_encode(5, serializer);
             }
             _ => {
                 unimplemented!("");
@@ -12137,6 +12847,25 @@ impl SseEncode for dion_runtime::data::action::ToastKind {
     }
 }
 
+impl SseEncode for dion_runtime::data::library::TrackStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                dion_runtime::data::library::TrackStatus::Current => 0,
+                dion_runtime::data::library::TrackStatus::Completed => 1,
+                dion_runtime::data::library::TrackStatus::Planning => 2,
+                dion_runtime::data::library::TrackStatus::Paused => 3,
+                dion_runtime::data::library::TrackStatus::Dropped => 4,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -12212,6 +12941,7 @@ mod io {
     use dion_runtime::data::extension::*;
     use dion_runtime::data::extension_manager::*;
     use dion_runtime::data::extension_repo::*;
+    use dion_runtime::data::library::*;
     use dion_runtime::data::permission::*;
     use dion_runtime::data::settings::*;
     use dion_runtime::data::source::*;
@@ -12631,6 +13361,13 @@ mod io {
             CstDecode::<dion_runtime::data::source::Entry>::cst_decode(*wrap).into()
         }
     }
+    impl CstDecode<dion_runtime::data::source::EntryId> for *mut wire_cst_entry_id {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> dion_runtime::data::source::EntryId {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<dion_runtime::data::source::EntryId>::cst_decode(*wrap).into()
+        }
+    }
     impl CstDecode<dion_runtime::data::extension_repo::ExtensionRepo> for *mut wire_cst_extension_repo {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> dion_runtime::data::extension_repo::ExtensionRepo {
@@ -12703,6 +13440,13 @@ mod io {
         fn cst_decode(self) -> dion_runtime::data::source::TextStyle {
             let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
             CstDecode::<dion_runtime::data::source::TextStyle>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<dion_runtime::data::library::TrackStatus> for *mut i32 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> dion_runtime::data::library::TrackStatus {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<dion_runtime::data::library::TrackStatus>::cst_decode(*wrap).into()
         }
     }
     impl CstDecode<u32> for *mut u32 {
@@ -13043,6 +13787,24 @@ mod io {
                         progress: ans.progress.cst_decode(),
                     }
                 }
+                1 => {
+                    let ans = unsafe { self.kind.RatingActivity };
+                    dion_runtime::data::activity::EntryActivity::RatingActivity {
+                        rating: ans.rating.cst_decode(),
+                    }
+                }
+                2 => {
+                    let ans = unsafe { self.kind.NoteActivity };
+                    dion_runtime::data::activity::EntryActivity::NoteActivity {
+                        note: ans.note.cst_decode(),
+                    }
+                }
+                3 => {
+                    let ans = unsafe { self.kind.StatusActivity };
+                    dion_runtime::data::activity::EntryActivity::StatusActivity {
+                        status: ans.status.cst_decode(),
+                    }
+                }
                 _ => unreachable!(),
             }
         }
@@ -13086,6 +13848,19 @@ mod io {
             dion_runtime::data::source::EntryId {
                 uid: self.uid.cst_decode(),
                 iddata: self.iddata.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<dion_runtime::data::library::EntryImport> for wire_cst_entry_import {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> dion_runtime::data::library::EntryImport {
+            dion_runtime::data::library::EntryImport {
+                entry: self.entry.cst_decode(),
+                settings: self.settings.cst_decode(),
+                entry_settings: self.entry_settings.cst_decode(),
+                status: self.status.cst_decode(),
+                progress: self.progress.cst_decode(),
+                rating: self.rating.cst_decode(),
             }
         }
     }
@@ -13238,6 +14013,7 @@ mod io {
                     let ans = unsafe { self.kind.EntryProvider };
                     dion_runtime::data::extension::ExtensionType::EntryProvider {
                         has_search: ans.has_search.cst_decode(),
+                        has_sources: ans.has_sources.cst_decode(),
                     }
                 }
                 1 => {
@@ -13274,6 +14050,33 @@ mod io {
             }
         }
     }
+    impl CstDecode<dion_runtime::data::library::ImportResult> for wire_cst_import_result {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> dion_runtime::data::library::ImportResult {
+            match self.tag {
+                0 => {
+                    let ans = unsafe { self.kind.Added };
+                    dion_runtime::data::library::ImportResult::Added {
+                        id: ans.id.cst_decode(),
+                    }
+                }
+                1 => {
+                    let ans = unsafe { self.kind.Exists };
+                    dion_runtime::data::library::ImportResult::Exists {
+                        id: ans.id.cst_decode(),
+                    }
+                }
+                2 => {
+                    let ans = unsafe { self.kind.Failed };
+                    dion_runtime::data::library::ImportResult::Failed {
+                        id: ans.id.cst_decode(),
+                        error: ans.error.cst_decode(),
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+    }
     impl CstDecode<dion_runtime::data::action::Interaction> for wire_cst_interaction {
         // Codec=Cst (C-struct based), see doc to use other codecs
         fn cst_decode(self) -> dion_runtime::data::action::Interaction {
@@ -13293,6 +14096,20 @@ mod io {
                     }
                 }
                 _ => unreachable!(),
+            }
+        }
+    }
+    impl CstDecode<dion_runtime::data::library::LibraryEntry> for wire_cst_library_entry {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> dion_runtime::data::library::LibraryEntry {
+            dion_runtime::data::library::LibraryEntry {
+                entry: self.entry.cst_decode(),
+                settings: self.settings.cst_decode(),
+                bound: self.bound.cst_decode(),
+                rating: self.rating.cst_decode(),
+                note: self.note.cst_decode(),
+                status: self.status.cst_decode(),
+                progress: self.progress.cst_decode(),
             }
         }
     }
@@ -13693,6 +14510,13 @@ mod io {
                 }
                 2 => dion_runtime::data::permission::Permission::ActionPopup,
                 3 => dion_runtime::data::permission::Permission::ArbitraryNetwork,
+                4 => {
+                    let ans = unsafe { self.kind.Library };
+                    dion_runtime::data::permission::Permission::Library {
+                        write: ans.write.cst_decode(),
+                    }
+                }
+                5 => dion_runtime::data::permission::Permission::LibraryImport,
                 _ => unreachable!(),
             }
         }
@@ -14228,6 +15052,23 @@ mod io {
             Self::new_with_null_ptr()
         }
     }
+    impl NewWithNullPtr for wire_cst_entry_import {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                entry: Default::default(),
+                settings: core::ptr::null_mut(),
+                entry_settings: core::ptr::null_mut(),
+                status: core::ptr::null_mut(),
+                progress: core::ptr::null_mut(),
+                rating: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_entry_import {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
     impl NewWithNullPtr for wire_cst_entry_list {
         fn new_with_null_ptr() -> Self {
             Self {
@@ -14396,6 +15237,19 @@ mod io {
             Self::new_with_null_ptr()
         }
     }
+    impl NewWithNullPtr for wire_cst_import_result {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                tag: -1,
+                kind: ImportResultKind { nil__: () },
+            }
+        }
+    }
+    impl Default for wire_cst_import_result {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
     impl NewWithNullPtr for wire_cst_interaction {
         fn new_with_null_ptr() -> Self {
             Self {
@@ -14405,6 +15259,24 @@ mod io {
         }
     }
     impl Default for wire_cst_interaction {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_library_entry {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                entry: Default::default(),
+                settings: core::ptr::null_mut(),
+                bound: Default::default(),
+                rating: core::ptr::null_mut(),
+                note: core::ptr::null_mut(),
+                status: core::ptr::null_mut(),
+                progress: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_library_entry {
         fn default() -> Self {
             Self::new_with_null_ptr()
         }
@@ -15699,6 +16571,12 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_rdion_runtime_cst_new_box_autoadd_entry_id() -> *mut wire_cst_entry_id
+    {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wire_cst_entry_id::new_with_null_ptr())
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_rdion_runtime_cst_new_box_autoadd_extension_repo(
     ) -> *mut wire_cst_extension_repo {
         flutter_rust_bridge::for_generated::new_leak_box_ptr(
@@ -15767,6 +16645,13 @@ mod io {
         flutter_rust_bridge::for_generated::new_leak_box_ptr(
             wire_cst_text_style::new_with_null_ptr(),
         )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_rdion_runtime_cst_new_box_autoadd_track_status(
+        value: i32,
+    ) -> *mut i32 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
     }
 
     #[unsafe(no_mangle)]
@@ -16590,12 +17475,30 @@ mod io {
     #[derive(Clone, Copy)]
     pub union EntryActivityKind {
         EpisodeActivity: wire_cst_EntryActivity_EpisodeActivity,
+        RatingActivity: wire_cst_EntryActivity_RatingActivity,
+        NoteActivity: wire_cst_EntryActivity_NoteActivity,
+        StatusActivity: wire_cst_EntryActivity_StatusActivity,
         nil__: (),
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
     pub struct wire_cst_EntryActivity_EpisodeActivity {
         progress: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_EntryActivity_RatingActivity {
+        rating: *mut f64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_EntryActivity_NoteActivity {
+        note: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_EntryActivity_StatusActivity {
+        status: *mut i32,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -16629,6 +17532,16 @@ mod io {
     pub struct wire_cst_entry_id {
         uid: *mut wire_cst_list_prim_u_8_strict,
         iddata: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_entry_import {
+        entry: wire_cst_entry_detailed,
+        settings: *mut wire_cst_list_record_string_setting,
+        entry_settings: *mut wire_cst_list_record_string_setting,
+        status: *mut i32,
+        progress: *mut i32,
+        rating: *mut f64,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -16773,6 +17686,7 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_ExtensionType_EntryProvider {
         has_search: bool,
+        has_sources: bool,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -16800,6 +17714,36 @@ mod io {
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
+    pub struct wire_cst_import_result {
+        tag: i32,
+        kind: ImportResultKind,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub union ImportResultKind {
+        Added: wire_cst_ImportResult_Added,
+        Exists: wire_cst_ImportResult_Exists,
+        Failed: wire_cst_ImportResult_Failed,
+        nil__: (),
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_ImportResult_Added {
+        id: *mut wire_cst_entry_id,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_ImportResult_Exists {
+        id: *mut wire_cst_entry_id,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_ImportResult_Failed {
+        id: *mut wire_cst_entry_id,
+        error: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
     pub struct wire_cst_interaction {
         tag: i32,
         kind: InteractionKind,
@@ -16822,6 +17766,17 @@ mod io {
     pub struct wire_cst_Interaction_WriteKey {
         key: *mut wire_cst_list_prim_u_8_strict,
         value: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_library_entry {
+        entry: wire_cst_entry_detailed,
+        settings: *mut wire_cst_list_record_string_setting,
+        bound: bool,
+        rating: *mut f64,
+        note: *mut wire_cst_list_prim_u_8_strict,
+        status: *mut i32,
+        progress: i32,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -17081,6 +18036,7 @@ mod io {
     pub union PermissionKind {
         Storage: wire_cst_Permission_Storage,
         Network: wire_cst_Permission_Network,
+        Library: wire_cst_Permission_Library,
         nil__: (),
     }
     #[repr(C)]
@@ -17093,6 +18049,11 @@ mod io {
     #[derive(Clone, Copy)]
     pub struct wire_cst_Permission_Network {
         domains: *mut wire_cst_list_String,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_Permission_Library {
+        write: bool,
     }
     #[repr(C)]
     #[derive(Clone, Copy)]

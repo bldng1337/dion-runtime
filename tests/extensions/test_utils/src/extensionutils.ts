@@ -57,6 +57,7 @@ export class DefaultExtension
 		source: Source,
 		epid: EpisodeId,
 		settings: Record<string, Setting>,
+		_entry: EntryDetailed,
 	): Promise<SourceResult> {
 		return {
 			source: source,

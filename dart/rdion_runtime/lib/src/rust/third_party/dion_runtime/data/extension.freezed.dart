@@ -154,7 +154,7 @@ extension ExtensionTypePatterns on ExtensionType {
 
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
-    TResult Function(bool hasSearch)? entryProvider,
+    TResult Function(bool hasSearch, bool hasSources)? entryProvider,
     TResult Function(Set<SourceType> sourcetypes, Set<SourceOpenType> opentype)?
         sourceProcessor,
     TResult Function(bool triggerMapEntry, bool triggerOnEntryActivity)?
@@ -165,7 +165,7 @@ extension ExtensionTypePatterns on ExtensionType {
     final _that = this;
     switch (_that) {
       case ExtensionType_EntryProvider() when entryProvider != null:
-        return entryProvider(_that.hasSearch);
+        return entryProvider(_that.hasSearch, _that.hasSources);
       case ExtensionType_SourceProcessor() when sourceProcessor != null:
         return sourceProcessor(_that.sourcetypes, _that.opentype);
       case ExtensionType_EntryProcessor() when entryProcessor != null:
@@ -193,7 +193,7 @@ extension ExtensionTypePatterns on ExtensionType {
 
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
-    required TResult Function(bool hasSearch) entryProvider,
+    required TResult Function(bool hasSearch, bool hasSources) entryProvider,
     required TResult Function(
             Set<SourceType> sourcetypes, Set<SourceOpenType> opentype)
         sourceProcessor,
@@ -204,7 +204,7 @@ extension ExtensionTypePatterns on ExtensionType {
     final _that = this;
     switch (_that) {
       case ExtensionType_EntryProvider():
-        return entryProvider(_that.hasSearch);
+        return entryProvider(_that.hasSearch, _that.hasSources);
       case ExtensionType_SourceProcessor():
         return sourceProcessor(_that.sourcetypes, _that.opentype);
       case ExtensionType_EntryProcessor():
@@ -229,7 +229,7 @@ extension ExtensionTypePatterns on ExtensionType {
 
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
-    TResult? Function(bool hasSearch)? entryProvider,
+    TResult? Function(bool hasSearch, bool hasSources)? entryProvider,
     TResult? Function(
             Set<SourceType> sourcetypes, Set<SourceOpenType> opentype)?
         sourceProcessor,
@@ -240,7 +240,7 @@ extension ExtensionTypePatterns on ExtensionType {
     final _that = this;
     switch (_that) {
       case ExtensionType_EntryProvider() when entryProvider != null:
-        return entryProvider(_that.hasSearch);
+        return entryProvider(_that.hasSearch, _that.hasSources);
       case ExtensionType_SourceProcessor() when sourceProcessor != null:
         return sourceProcessor(_that.sourcetypes, _that.opentype);
       case ExtensionType_EntryProcessor() when entryProcessor != null:
@@ -257,9 +257,16 @@ extension ExtensionTypePatterns on ExtensionType {
 /// @nodoc
 
 class ExtensionType_EntryProvider extends ExtensionType {
-  const ExtensionType_EntryProvider({required this.hasSearch}) : super._();
+  const ExtensionType_EntryProvider(
+      {required this.hasSearch, required this.hasSources})
+      : super._();
 
   final bool hasSearch;
+
+  /// False for providers that only describe entries (trackers): their
+  /// episodes have no sources, and they are no target for migrating an
+  /// entry to.
+  final bool hasSources;
 
   /// Create a copy of ExtensionType
   /// with the given fields replaced by the non-null parameter values.
@@ -275,15 +282,17 @@ class ExtensionType_EntryProvider extends ExtensionType {
         (other.runtimeType == runtimeType &&
             other is ExtensionType_EntryProvider &&
             (identical(other.hasSearch, hasSearch) ||
-                other.hasSearch == hasSearch));
+                other.hasSearch == hasSearch) &&
+            (identical(other.hasSources, hasSources) ||
+                other.hasSources == hasSources));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, hasSearch);
+  int get hashCode => Object.hash(runtimeType, hasSearch, hasSources);
 
   @override
   String toString() {
-    return 'ExtensionType.entryProvider(hasSearch: $hasSearch)';
+    return 'ExtensionType.entryProvider(hasSearch: $hasSearch, hasSources: $hasSources)';
   }
 }
 
@@ -295,7 +304,7 @@ abstract mixin class $ExtensionType_EntryProviderCopyWith<$Res>
           $Res Function(ExtensionType_EntryProvider) _then) =
       _$ExtensionType_EntryProviderCopyWithImpl;
   @useResult
-  $Res call({bool hasSearch});
+  $Res call({bool hasSearch, bool hasSources});
 }
 
 /// @nodoc
@@ -311,11 +320,16 @@ class _$ExtensionType_EntryProviderCopyWithImpl<$Res>
   @pragma('vm:prefer-inline')
   $Res call({
     Object? hasSearch = null,
+    Object? hasSources = null,
   }) {
     return _then(ExtensionType_EntryProvider(
       hasSearch: null == hasSearch
           ? _self.hasSearch
           : hasSearch // ignore: cast_nullable_to_non_nullable
+              as bool,
+      hasSources: null == hasSources
+          ? _self.hasSources
+          : hasSources // ignore: cast_nullable_to_non_nullable
               as bool,
     ));
   }

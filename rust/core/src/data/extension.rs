@@ -63,6 +63,12 @@ pub enum SourceOpenType {
 pub enum ExtensionType {
     EntryProvider {
         has_search: bool,
+        /// False for providers that only describe entries (trackers): their
+        /// episodes have no sources, and they are no target for migrating an
+        /// entry to.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "type", specta(optional))]
+        has_sources: bool,
     },
     SourceProcessor {
         sourcetypes: HashSet<SourceType>,
@@ -75,6 +81,10 @@ pub enum ExtensionType {
     URLHandler {
         url_patterns: Vec<String>,
     },
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Types compare by variant, so a set keeps only the first of repeated

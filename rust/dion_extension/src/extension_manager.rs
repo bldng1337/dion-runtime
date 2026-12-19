@@ -232,6 +232,7 @@ const RESERVED_MODULE_NAMES: &[&str] = &[
     "cache",
     "filesystem",
     "metadata",
+    "library",
 ];
 
 /// An ES module the embedding adapter makes importable (by `name`) from every

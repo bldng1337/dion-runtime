@@ -21,6 +21,7 @@ import 'third_party/dion_runtime/data/custom_ui.dart';
 import 'third_party/dion_runtime/data/extension.dart';
 import 'third_party/dion_runtime/data/extension_manager.dart';
 import 'third_party/dion_runtime/data/extension_repo.dart';
+import 'third_party/dion_runtime/data/library.dart';
 import 'third_party/dion_runtime/data/permission.dart';
 import 'third_party/dion_runtime/data/settings.dart';
 import 'third_party/dion_runtime/data/source.dart';
@@ -130,8 +131,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       dco_decode_DartFn_Inputs__Output_String_AnyhowException(dynamic raw);
 
   @protected
+  FutureOr<List<LibraryEntry>?> Function()
+      dco_decode_DartFn_Inputs__Output_opt_list_library_entry_AnyhowException(
+          dynamic raw);
+
+  @protected
   FutureOr<void> Function(Action)
       dco_decode_DartFn_Inputs_action_Output_unit_AnyhowException(dynamic raw);
+
+  @protected
+  FutureOr<bool?> Function(EntryId)
+      dco_decode_DartFn_Inputs_entry_id_Output_opt_box_autoadd_bool_AnyhowException(
+          dynamic raw);
 
   @protected
   FutureOr<void> Function(EntryId, String, SettingValue)
@@ -139,8 +150,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
           dynamic raw);
 
   @protected
+  FutureOr<bool?> Function(EntryId, double?, DateTime?)
+      dco_decode_DartFn_Inputs_entry_id_opt_box_autoadd_f_64_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(
+          dynamic raw);
+
+  @protected
+  FutureOr<bool?> Function(EntryId, TrackStatus?, DateTime?)
+      dco_decode_DartFn_Inputs_entry_id_opt_box_autoadd_track_status_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(
+          dynamic raw);
+
+  @protected
   FutureOr<ExtensionClient> Function(ExtensionData)
       dco_decode_DartFn_Inputs_extension_data_Output_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExtensionClient_AnyhowException(
+          dynamic raw);
+
+  @protected
+  FutureOr<List<ImportResult>?> Function(List<EntryImport>)
+      dco_decode_DartFn_Inputs_list_entry_import_Output_opt_list_import_result_AnyhowException(
           dynamic raw);
 
   @protected
@@ -328,6 +354,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TextStyle dco_decode_box_autoadd_text_style(dynamic raw);
 
   @protected
+  TrackStatus dco_decode_box_autoadd_track_status(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -388,6 +417,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryId dco_decode_entry_id(dynamic raw);
 
   @protected
+  EntryImport dco_decode_entry_import(dynamic raw);
+
+  @protected
   EntryList dco_decode_entry_list(dynamic raw);
 
   @protected
@@ -436,10 +468,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImageListAudio dco_decode_image_list_audio(dynamic raw);
 
   @protected
+  ImportResult dco_decode_import_result(dynamic raw);
+
+  @protected
   Interaction dco_decode_interaction(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_isize(dynamic raw);
+
+  @protected
+  LibraryEntry dco_decode_library_entry(dynamic raw);
 
   @protected
   Link dco_decode_link(dynamic raw);
@@ -471,6 +509,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Entry> dco_decode_list_entry(dynamic raw);
 
   @protected
+  List<EntryImport> dco_decode_list_entry_import(dynamic raw);
+
+  @protected
   List<Episode> dco_decode_list_episode(dynamic raw);
 
   @protected
@@ -481,6 +522,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ImageListAudio> dco_decode_list_image_list_audio(dynamic raw);
+
+  @protected
+  List<ImportResult> dco_decode_list_import_result(dynamic raw);
+
+  @protected
+  List<LibraryEntry> dco_decode_list_library_entry(dynamic raw);
 
   @protected
   List<Link> dco_decode_list_link(dynamic raw);
@@ -630,6 +677,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TextStyle? dco_decode_opt_box_autoadd_text_style(dynamic raw);
 
   @protected
+  TrackStatus? dco_decode_opt_box_autoadd_track_status(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -649,6 +699,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ImageListAudio>? dco_decode_opt_list_image_list_audio(dynamic raw);
+
+  @protected
+  List<ImportResult>? dco_decode_opt_list_import_result(dynamic raw);
+
+  @protected
+  List<LibraryEntry>? dco_decode_opt_list_library_entry(dynamic raw);
 
   @protected
   List<Permission>? dco_decode_opt_list_permission(dynamic raw);
@@ -742,6 +798,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ToastKind dco_decode_toast_kind(dynamic raw);
+
+  @protected
+  TrackStatus dco_decode_track_status(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -1013,6 +1072,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TextStyle sse_decode_box_autoadd_text_style(SseDeserializer deserializer);
 
   @protected
+  TrackStatus sse_decode_box_autoadd_track_status(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -1076,6 +1138,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryId sse_decode_entry_id(SseDeserializer deserializer);
 
   @protected
+  EntryImport sse_decode_entry_import(SseDeserializer deserializer);
+
+  @protected
   EntryList sse_decode_entry_list(SseDeserializer deserializer);
 
   @protected
@@ -1125,10 +1190,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ImageListAudio sse_decode_image_list_audio(SseDeserializer deserializer);
 
   @protected
+  ImportResult sse_decode_import_result(SseDeserializer deserializer);
+
+  @protected
   Interaction sse_decode_interaction(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
+
+  @protected
+  LibraryEntry sse_decode_library_entry(SseDeserializer deserializer);
 
   @protected
   Link sse_decode_link(SseDeserializer deserializer);
@@ -1162,6 +1233,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Entry> sse_decode_list_entry(SseDeserializer deserializer);
 
   @protected
+  List<EntryImport> sse_decode_list_entry_import(SseDeserializer deserializer);
+
+  @protected
   List<Episode> sse_decode_list_episode(SseDeserializer deserializer);
 
   @protected
@@ -1174,6 +1248,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ImageListAudio> sse_decode_list_image_list_audio(
+      SseDeserializer deserializer);
+
+  @protected
+  List<ImportResult> sse_decode_list_import_result(
+      SseDeserializer deserializer);
+
+  @protected
+  List<LibraryEntry> sse_decode_list_library_entry(
       SseDeserializer deserializer);
 
   @protected
@@ -1342,6 +1424,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       SseDeserializer deserializer);
 
   @protected
+  TrackStatus? sse_decode_opt_box_autoadd_track_status(
+      SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -1362,6 +1448,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ImageListAudio>? sse_decode_opt_list_image_list_audio(
+      SseDeserializer deserializer);
+
+  @protected
+  List<ImportResult>? sse_decode_opt_list_import_result(
+      SseDeserializer deserializer);
+
+  @protected
+  List<LibraryEntry>? sse_decode_opt_list_library_entry(
       SseDeserializer deserializer);
 
   @protected
@@ -1463,6 +1557,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ToastKind sse_decode_toast_kind(SseDeserializer deserializer);
+
+  @protected
+  TrackStatus sse_decode_track_status(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -1674,6 +1771,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   }
 
   @protected
+  ffi.Pointer<wire_cst_entry_id> cst_encode_box_autoadd_entry_id(EntryId raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_entry_id();
+    cst_api_fill_to_wire_entry_id(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
   ffi.Pointer<wire_cst_extension_repo> cst_encode_box_autoadd_extension_repo(
       ExtensionRepo raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
@@ -1755,6 +1860,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     final ptr = wire.cst_new_box_autoadd_text_style();
     cst_api_fill_to_wire_text_style(raw, ptr.ref);
     return ptr;
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int32> cst_encode_box_autoadd_track_status(TrackStatus raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_track_status(cst_encode_track_status(raw));
   }
 
   @protected
@@ -2278,6 +2389,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   }
 
   @protected
+  ffi.Pointer<ffi.Int32> cst_encode_opt_box_autoadd_track_status(
+      TrackStatus? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_track_status(raw);
+  }
+
+  @protected
   ffi.Pointer<ffi.Uint32> cst_encode_opt_box_autoadd_u_32(int? raw) {
     // Codec=Cst (C-struct based), see doc to use other codecs
     return raw == null ? ffi.nullptr : cst_encode_box_autoadd_u_32(raw);
@@ -2498,6 +2616,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void cst_api_fill_to_wire_box_autoadd_entry(
       Entry apiObj, ffi.Pointer<wire_cst_entry> wireObj) {
     cst_api_fill_to_wire_entry(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_entry_id(
+      EntryId apiObj, ffi.Pointer<wire_cst_entry_id> wireObj) {
+    cst_api_fill_to_wire_entry_id(apiObj, wireObj.ref);
   }
 
   @protected
@@ -2921,6 +3045,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       wireObj.kind.EpisodeActivity.progress = pre_progress;
       return;
     }
+    if (apiObj is EntryActivity_RatingActivity) {
+      var pre_rating = cst_encode_opt_box_autoadd_f_64(apiObj.rating);
+      wireObj.tag = 1;
+      wireObj.kind.RatingActivity.rating = pre_rating;
+      return;
+    }
+    if (apiObj is EntryActivity_NoteActivity) {
+      var pre_note = cst_encode_opt_String(apiObj.note);
+      wireObj.tag = 2;
+      wireObj.kind.NoteActivity.note = pre_note;
+      return;
+    }
+    if (apiObj is EntryActivity_StatusActivity) {
+      var pre_status = cst_encode_opt_box_autoadd_track_status(apiObj.status);
+      wireObj.tag = 3;
+      wireObj.kind.StatusActivity.status = pre_status;
+      return;
+    }
   }
 
   @protected
@@ -2957,6 +3099,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       EntryId apiObj, wire_cst_entry_id wireObj) {
     wireObj.uid = cst_encode_String(apiObj.uid);
     wireObj.iddata = cst_encode_opt_String(apiObj.iddata);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_entry_import(
+      EntryImport apiObj, wire_cst_entry_import wireObj) {
+    cst_api_fill_to_wire_entry_detailed(apiObj.entry, wireObj.entry);
+    wireObj.settings = cst_encode_Map_String_setting_None(apiObj.settings);
+    wireObj.entry_settings =
+        cst_encode_Map_String_setting_None(apiObj.entrySettings);
+    wireObj.status = cst_encode_opt_box_autoadd_track_status(apiObj.status);
+    wireObj.progress = cst_encode_opt_box_autoadd_i_32(apiObj.progress);
+    wireObj.rating = cst_encode_opt_box_autoadd_f_64(apiObj.rating);
   }
 
   @protected
@@ -3089,8 +3243,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ExtensionType apiObj, wire_cst_extension_type wireObj) {
     if (apiObj is ExtensionType_EntryProvider) {
       var pre_has_search = cst_encode_bool(apiObj.hasSearch);
+      var pre_has_sources = cst_encode_bool(apiObj.hasSources);
       wireObj.tag = 0;
       wireObj.kind.EntryProvider.has_search = pre_has_search;
+      wireObj.kind.EntryProvider.has_sources = pre_has_sources;
       return;
     }
     if (apiObj is ExtensionType_SourceProcessor) {
@@ -3128,6 +3284,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   }
 
   @protected
+  void cst_api_fill_to_wire_import_result(
+      ImportResult apiObj, wire_cst_import_result wireObj) {
+    if (apiObj is ImportResult_Added) {
+      var pre_id = cst_encode_box_autoadd_entry_id(apiObj.id);
+      wireObj.tag = 0;
+      wireObj.kind.Added.id = pre_id;
+      return;
+    }
+    if (apiObj is ImportResult_Exists) {
+      var pre_id = cst_encode_box_autoadd_entry_id(apiObj.id);
+      wireObj.tag = 1;
+      wireObj.kind.Exists.id = pre_id;
+      return;
+    }
+    if (apiObj is ImportResult_Failed) {
+      var pre_id = cst_encode_box_autoadd_entry_id(apiObj.id);
+      var pre_error = cst_encode_String(apiObj.error);
+      wireObj.tag = 2;
+      wireObj.kind.Failed.id = pre_id;
+      wireObj.kind.Failed.error = pre_error;
+      return;
+    }
+  }
+
+  @protected
   void cst_api_fill_to_wire_interaction(
       Interaction apiObj, wire_cst_interaction wireObj) {
     if (apiObj is Interaction_Invoke) {
@@ -3146,6 +3327,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       wireObj.kind.WriteKey.value = pre_value;
       return;
     }
+  }
+
+  @protected
+  void cst_api_fill_to_wire_library_entry(
+      LibraryEntry apiObj, wire_cst_library_entry wireObj) {
+    cst_api_fill_to_wire_entry_detailed(apiObj.entry, wireObj.entry);
+    wireObj.settings = cst_encode_Map_String_setting_None(apiObj.settings);
+    wireObj.bound = cst_encode_bool(apiObj.bound);
+    wireObj.rating = cst_encode_opt_box_autoadd_f_64(apiObj.rating);
+    wireObj.note = cst_encode_opt_String(apiObj.note);
+    wireObj.status = cst_encode_opt_box_autoadd_track_status(apiObj.status);
+    wireObj.progress = cst_encode_i_32(apiObj.progress);
   }
 
   @protected
@@ -3233,6 +3426,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     }
     if (apiObj is Permission_ArbitraryNetwork) {
       wireObj.tag = 3;
+      return;
+    }
+    if (apiObj is Permission_Library) {
+      var pre_write = cst_encode_bool(apiObj.write);
+      wireObj.tag = 4;
+      wireObj.kind.Library.write = pre_write;
+      return;
+    }
+    if (apiObj is Permission_LibraryImport) {
+      wireObj.tag = 5;
       return;
     }
   }
@@ -3647,6 +3850,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int cst_encode_toast_kind(ToastKind raw);
 
   @protected
+  int cst_encode_track_status(TrackStatus raw);
+
+  @protected
   int cst_encode_u_32(int raw);
 
   @protected
@@ -3733,8 +3939,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       FutureOr<String> Function() self, SseSerializer serializer);
 
   @protected
+  void sse_encode_DartFn_Inputs__Output_opt_list_library_entry_AnyhowException(
+      FutureOr<List<LibraryEntry>?> Function() self, SseSerializer serializer);
+
+  @protected
   void sse_encode_DartFn_Inputs_action_Output_unit_AnyhowException(
       FutureOr<void> Function(Action) self, SseSerializer serializer);
+
+  @protected
+  void
+      sse_encode_DartFn_Inputs_entry_id_Output_opt_box_autoadd_bool_AnyhowException(
+          FutureOr<bool?> Function(EntryId) self, SseSerializer serializer);
 
   @protected
   void
@@ -3744,8 +3959,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+      sse_encode_DartFn_Inputs_entry_id_opt_box_autoadd_f_64_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(
+          FutureOr<bool?> Function(EntryId, double?, DateTime?) self,
+          SseSerializer serializer);
+
+  @protected
+  void
+      sse_encode_DartFn_Inputs_entry_id_opt_box_autoadd_track_status_opt_box_autoadd_Chrono_Utc_Output_opt_box_autoadd_bool_AnyhowException(
+          FutureOr<bool?> Function(EntryId, TrackStatus?, DateTime?) self,
+          SseSerializer serializer);
+
+  @protected
+  void
       sse_encode_DartFn_Inputs_extension_data_Output_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerExtensionClient_AnyhowException(
           FutureOr<ExtensionClient> Function(ExtensionData) self,
+          SseSerializer serializer);
+
+  @protected
+  void
+      sse_encode_DartFn_Inputs_list_entry_import_Output_opt_list_import_result_AnyhowException(
+          FutureOr<List<ImportResult>?> Function(List<EntryImport>) self,
           SseSerializer serializer);
 
   @protected
@@ -3965,6 +4198,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       TextStyle self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_track_status(
+      TrackStatus self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -4030,6 +4267,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_entry_id(EntryId self, SseSerializer serializer);
 
   @protected
+  void sse_encode_entry_import(EntryImport self, SseSerializer serializer);
+
+  @protected
   void sse_encode_entry_list(EntryList self, SseSerializer serializer);
 
   @protected
@@ -4081,10 +4321,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ImageListAudio self, SseSerializer serializer);
 
   @protected
+  void sse_encode_import_result(ImportResult self, SseSerializer serializer);
+
+  @protected
   void sse_encode_interaction(Interaction self, SseSerializer serializer);
 
   @protected
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_library_entry(LibraryEntry self, SseSerializer serializer);
 
   @protected
   void sse_encode_link(Link self, SseSerializer serializer);
@@ -4118,6 +4364,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_entry(List<Entry> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_entry_import(
+      List<EntryImport> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_episode(List<Episode> self, SseSerializer serializer);
 
   @protected
@@ -4131,6 +4381,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_image_list_audio(
       List<ImageListAudio> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_import_result(
+      List<ImportResult> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_library_entry(
+      List<LibraryEntry> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_link(List<Link> self, SseSerializer serializer);
@@ -4311,6 +4569,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       TextStyle? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_track_status(
+      TrackStatus? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
@@ -4334,6 +4596,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_list_image_list_audio(
       List<ImageListAudio>? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_import_result(
+      List<ImportResult>? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_library_entry(
+      List<LibraryEntry>? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_list_permission(
@@ -4437,6 +4707,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_toast_kind(ToastKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_track_status(TrackStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
@@ -6376,6 +6649,17 @@ class RustLibWire implements BaseWire {
   late final _cst_new_box_autoadd_entry = _cst_new_box_autoadd_entryPtr
       .asFunction<ffi.Pointer<wire_cst_entry> Function()>();
 
+  ffi.Pointer<wire_cst_entry_id> cst_new_box_autoadd_entry_id() {
+    return _cst_new_box_autoadd_entry_id();
+  }
+
+  late final _cst_new_box_autoadd_entry_idPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<wire_cst_entry_id> Function()>>(
+    'frbgen_rdion_runtime_cst_new_box_autoadd_entry_id',
+  );
+  late final _cst_new_box_autoadd_entry_id = _cst_new_box_autoadd_entry_idPtr
+      .asFunction<ffi.Pointer<wire_cst_entry_id> Function()>();
+
   ffi.Pointer<wire_cst_extension_repo> cst_new_box_autoadd_extension_repo() {
     return _cst_new_box_autoadd_extension_repo();
   }
@@ -6500,6 +6784,18 @@ class RustLibWire implements BaseWire {
   late final _cst_new_box_autoadd_text_style =
       _cst_new_box_autoadd_text_stylePtr
           .asFunction<ffi.Pointer<wire_cst_text_style> Function()>();
+
+  ffi.Pointer<ffi.Int32> cst_new_box_autoadd_track_status(int value) {
+    return _cst_new_box_autoadd_track_status(value);
+  }
+
+  late final _cst_new_box_autoadd_track_statusPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Int32> Function(ffi.Int32)>>(
+    'frbgen_rdion_runtime_cst_new_box_autoadd_track_status',
+  );
+  late final _cst_new_box_autoadd_track_status =
+      _cst_new_box_autoadd_track_statusPtr
+          .asFunction<ffi.Pointer<ffi.Int32> Function(int)>();
 
   ffi.Pointer<ffi.Uint32> cst_new_box_autoadd_u_32(int value) {
     return _cst_new_box_autoadd_u_32(value);
@@ -7793,6 +8089,9 @@ final class wire_cst_list_extension_kind extends ffi.Struct {
 final class wire_cst_ExtensionType_EntryProvider extends ffi.Struct {
   @ffi.Bool()
   external bool has_search;
+
+  @ffi.Bool()
+  external bool has_sources;
 }
 
 final class wire_cst_list_source_type extends ffi.Struct {
@@ -7982,10 +8281,17 @@ final class wire_cst_Permission_Network extends ffi.Struct {
   external ffi.Pointer<wire_cst_list_String> domains;
 }
 
+final class wire_cst_Permission_Library extends ffi.Struct {
+  @ffi.Bool()
+  external bool write;
+}
+
 final class PermissionKind extends ffi.Union {
   external wire_cst_Permission_Storage Storage;
 
   external wire_cst_Permission_Network Network;
+
+  external wire_cst_Permission_Library Library;
 }
 
 final class wire_cst_permission extends ffi.Struct {
@@ -8138,8 +8444,26 @@ final class wire_cst_EntryActivity_EpisodeActivity extends ffi.Struct {
   external int progress;
 }
 
+final class wire_cst_EntryActivity_RatingActivity extends ffi.Struct {
+  external ffi.Pointer<ffi.Double> rating;
+}
+
+final class wire_cst_EntryActivity_NoteActivity extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> note;
+}
+
+final class wire_cst_EntryActivity_StatusActivity extends ffi.Struct {
+  external ffi.Pointer<ffi.Int32> status;
+}
+
 final class EntryActivityKind extends ffi.Union {
   external wire_cst_EntryActivity_EpisodeActivity EpisodeActivity;
+
+  external wire_cst_EntryActivity_RatingActivity RatingActivity;
+
+  external wire_cst_EntryActivity_NoteActivity NoteActivity;
+
+  external wire_cst_EntryActivity_StatusActivity StatusActivity;
 }
 
 final class wire_cst_entry_activity extends ffi.Struct {
@@ -8153,6 +8477,20 @@ final class wire_cst_entry_detailed_result extends ffi.Struct {
   external wire_cst_entry_detailed entry;
 
   external ffi.Pointer<wire_cst_list_record_string_setting> settings;
+}
+
+final class wire_cst_entry_import extends ffi.Struct {
+  external wire_cst_entry_detailed entry;
+
+  external ffi.Pointer<wire_cst_list_record_string_setting> settings;
+
+  external ffi.Pointer<wire_cst_list_record_string_setting> entry_settings;
+
+  external ffi.Pointer<ffi.Int32> status;
+
+  external ffi.Pointer<ffi.Int32> progress;
+
+  external ffi.Pointer<ffi.Double> rating;
 }
 
 final class wire_cst_entry_list extends ffi.Struct {
@@ -8276,6 +8614,53 @@ final class wire_cst_extension_manager_data extends ffi.Struct {
 
   @ffi.Uint32()
   external int api_version;
+}
+
+final class wire_cst_ImportResult_Added extends ffi.Struct {
+  external ffi.Pointer<wire_cst_entry_id> id;
+}
+
+final class wire_cst_ImportResult_Exists extends ffi.Struct {
+  external ffi.Pointer<wire_cst_entry_id> id;
+}
+
+final class wire_cst_ImportResult_Failed extends ffi.Struct {
+  external ffi.Pointer<wire_cst_entry_id> id;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> error;
+}
+
+final class ImportResultKind extends ffi.Union {
+  external wire_cst_ImportResult_Added Added;
+
+  external wire_cst_ImportResult_Exists Exists;
+
+  external wire_cst_ImportResult_Failed Failed;
+}
+
+final class wire_cst_import_result extends ffi.Struct {
+  @ffi.Int32()
+  external int tag;
+
+  external ImportResultKind kind;
+}
+
+final class wire_cst_library_entry extends ffi.Struct {
+  external wire_cst_entry_detailed entry;
+
+  external ffi.Pointer<wire_cst_list_record_string_setting> settings;
+
+  @ffi.Bool()
+  external bool bound;
+
+  external ffi.Pointer<ffi.Double> rating;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> note;
+
+  external ffi.Pointer<ffi.Int32> status;
+
+  @ffi.Int32()
+  external int progress;
 }
 
 final class wire_cst_remote_extension_result extends ffi.Struct {

@@ -6,6 +6,7 @@ export 'src/rust/third_party/dion_runtime/data/custom_ui.dart';
 export 'src/rust/third_party/dion_runtime/data/extension.dart';
 export 'src/rust/third_party/dion_runtime/data/extension_manager.dart';
 export 'src/rust/third_party/dion_runtime/data/extension_repo.dart';
+export 'src/rust/third_party/dion_runtime/data/library.dart';
 export 'src/rust/third_party/dion_runtime/data/permission.dart';
 export 'src/rust/third_party/dion_runtime/data/settings.dart';
 export 'src/rust/third_party/dion_runtime/data/source.dart';

@@ -13,7 +13,7 @@ This skill tells you how to scaffold, implement, build, test, and package an ext
 ## Mental model: how an extension runs
 1. Source lives in `src/main.ts` as an ES module with a **`default export` class**.
 2. `dion-bundle` (via `bun run build`) compiles `src/main.ts` into a single
-   `.dist/<name>.dion.js` file. The first line is a `//<metadata-json>` comment; the rest is the bundled code. The built-in modules (`network`, `parse`, `setting`, `auth`, `permission`, `convert`) are kept **external** (provided by the host at runtime), so the bundle is small.
+   `.dist/<name>.dion.js` file. The first line is a `//<metadata-json>` comment; the rest is the bundled code. The built-in modules (`network`, `parse`, `setting`, `auth`, `permission`, `convert`, `library`, ...) are kept **external** (provided by the host at runtime), so the bundle is small.
 3. At runtime the host:
    - reads the metadata comment, checks `api_version` compatibility,
    - parses the module, instantiates the default-exported class,
@@ -67,8 +67,9 @@ Optional Dion fields: `desc` (string), `authors` (string[]), `tags` (string[]),
 Hosts grant declared permissions at install time. A fetch to an undeclared host
 prompts the user once per host; a denied host fails the fetch with a JS error
 until granted. List every host you fetch from, including image/CDN hosts.
-Other permission types (`Storage`, `ArbitraryNetwork`, `ActionPopup`) exist for
-future host-side enforcement.
+Other permission types (`Storage`, `ArbitraryNetwork`, `ActionPopup`, `Library`,
+`LibraryImport`) are prompted for when first used; declaring them shows them to
+the user at install time.
 
 Also required by the tooling: `"type": "module"`, `"private": true`, and the standard `scripts` block:
 
@@ -125,7 +126,7 @@ export default class extends DionExtension implements SourceProvider {
 | `Extension` (base, always) | `onEvent`, `validate`, optional `handleProxy` | Lifecycle, auth validation, HTTP proxy interception. |
 | `SourceProvider` | `browse`, `search`, `detail`, `source`, optional `refresh`, optional `handleUrl` | The common case: provide entries + sources from a site. |
 | `EntryExtension` | optional `mapEntry`, `onEntryActivity` | Post-process/transform entries another provider returned. |
-| `SourceProcessorExtension` | `mapSource` | Transform/rewrite a source another provider returned. |
+| `SourceProcessorExtension` | `mapSource` | Transform/rewrite a source another provider returned. Receives the entry the episode belongs to (with every entry extension applied) as 4th argument. |
 
 Method-name spellings matter exactly — the host dispatches by name
 (`browse`, `search`, `detail`, `refresh`, `source`, `mapEntry`, `onEntryActivity`, `mapSource`,
@@ -140,13 +141,46 @@ Method-name spellings matter exactly — the host dispatches by name
   stacked after the source extension's UI. You cannot read or splice into the
   source UI from `mapEntry`. Return the entry with `ui` unset if you don't
   want a UI section.
+- **External ids go under `id:<service>`.** A tracker that knows the entry's id
+  on a service publishes it as `meta["id:anilist"] = "21"` (`id:mal`,
+  `id:kitsu`, ...), so other extensions (skip-time providers, other trackers)
+  can look it up without depending on that tracker. Keep your own binding in
+  your entry settings too: `meta` is rebuilt from your `mapEntry` and is
+  missing while you are disabled or right after the user migrated the entry.
+
+#### Trackers: two-way sync and importing
+
+A tracker is an `EntryProcessor` attached to the user's entries. With the
+`library` module it can also pull changes from its service:
+
+- `getEntries()` lists the entries it is bound or attached to, with the user's
+  `rating` (0–1), `note`, `status` (`Current`/`Completed`/`Planning`/`Paused`/
+  `Dropped`) and `progress`, plus its own entry settings. Use those settings
+  (your binding) to find which entries you already track.
+- `setRating`/`setStatus` write back. Pass the service's change time as
+  `changedAt`: the host keeps whichever value changed last and resolves
+  `false` when it kept its own. Changes the user makes reach you as
+  `RatingActivity`/`NoteActivity`/`StatusActivity` in `onEntryActivity`,
+  except for changes you made yourself. Notes are one way: the host never
+  takes a note from an extension.
+- `importEntries([...])` adds entries from the user's list on the service that
+  are not in the library yet. They get you as source *and* as entry
+  extension: put the binding into `entry_settings` (it travels with the entry
+  when the user migrates it to a real source), `status` picks the category.
+  Importing the same entry again leaves it alone (`Exists`). To serve those
+  entries, declare `{ "type": "EntryProvider", "has_search": ..., "has_sources":
+  false }` and implement `detail` (return as many episodes as you know or the
+  user has read; they are shown but cannot be opened) — the host refreshes
+  them like any other entry. `removeEntry` removes one of your own entries;
+  offer it as an opt-in setting, since users may keep entries they dropped on
+  the service.
 
 ### Declaring `extension_type`
 `extension_type` is a tagged union discriminated by `type`. Declare the variants matching the interfaces you implement (you can list more than one). The host does **not** infer these from your methods, so an unlisted capability won't be exposed.
 
 | Variant | Fields | Declare when you implement |
 |---|---|---|
-| `EntryProvider` | `has_search: boolean` | `SourceProvider` (set `has_search` to whether search is meaningfully supported). |
+| `EntryProvider` | `has_search: boolean`, optional `has_sources: boolean` (default `true`) | `SourceProvider` (set `has_search` to whether search is meaningfully supported; `has_sources: false` for providers that only describe entries, like trackers: their episodes are display-only and they are no migration target). |
 | `SourceProcessor` | `sourcetypes: SourceType[]`, `opentype: SourceOpenType[]` (`"Download"`/`"Stream"`); opentype handles if the extension gets called for streamed in sources or only applies to downloading jobs, use download for longer running jobs and stream for quicker things that the user wants to have in general | `SourceProcessorExtension` (`mapSource`). |
 | `EntryProcessor` | `trigger_map_entry: boolean`, `trigger_on_entry_activity: boolean`; these two denote if this extension 1. wants to rewrite EntryDetailed data of the Entries its attached to and for trigger_on_entry_activity if it wants to be notified if the user has read/watched/listened to an episode of this Entry (useful for tracking type extensions) | `EntryExtension` (`mapEntry` / `onEntryActivity`). |
 | `URLHandler` | `url_patterns: string[]`; url_patterns denotes on what url patterns the extension gets invoked | `handleUrl`. |
@@ -214,7 +248,12 @@ These are **external** — import them, do not bundle them. Ambient types come f
   `getAuthSecret(domain)`. Prefer `AuthAccount` from `runtime-lib`.
 - `permission` — `requestPermission(permission, msg?)`, `hasPermission(permission)`.
   `Permission` is a tagged union: `{ type:"Network", domains }`, `{ type:"Storage", path, write }`,
-  `{ type:"ArbitraryNetwork" }`, `{ type:"ActionPopup" }`.
+  `{ type:"ArbitraryNetwork" }`, `{ type:"ActionPopup" }`, `{ type:"Library", write }`,
+  `{ type:"LibraryImport" }`.
+- `library` — `getEntries()`, `setRating(entry, rating, changedAt?)`,
+  `setStatus(entry, status, changedAt?)`, `importEntries(entries)`, `removeEntry(entry)`.
+  Limited to entries the extension is bound or attached to; see *Trackers* above.
+  Reads need `Library`, writes `Library` with `write: true`, import/remove `LibraryImport`.
 - `convert` — `encodeBase64(str)`, `decodeBase64(str)`. (`btoa`/`atob` are also available.)
 - `console` — `log/error/warn/info/debug`.
 - global `appdata` — `{ app, version, platform }`.
@@ -353,6 +392,31 @@ The test loads the **built** extension through the real native runtime
 `@dion-js/extension-test-utils`), so always `bun run build` before `bun test`. The template
 `main.test.ts` exercises the full flow: enable → browse → search → detail → source, and
 validates shapes with `assertValidEntries` / `assertValidEntry` / `assertValidSource`.
+
+To test a tracker that uses the `library` module, give the extension a `MockLibrary`. It
+is an in-memory library that follows the host's rules:
+- an older `changedAt` loses
+- a status needs one of `library.statuses`
+- importing a known entry returns `Exists`
+- only bound entries can be removed
+
+Every handler (`getEntries`, `setRating`, `setStatus`, `importEntries`, `removeEntry`) is
+a bun mock that you can inspect or replace:
+
+```ts
+const library = new MockLibrary();
+library.add(entryDetailed, { status: "Current" }); // bound; pass { bound: false } for attached
+mockmanager.getClient.mockImplementation((_err, extdata) =>
+	new MockExtensionClient(extdata, dist, library).client,
+);
+// ... run the extension, then:
+expect(library.get("some-uid")?.rating).toBe(0.8);
+expect(library.setRating.mock.calls[0]?.[3]).toBe("2024-01-01T00:00:00Z"); // changedAt
+```
+
+Each `MockExtensionClient` gets its own empty `MockLibrary` (`ext.library`) unless one is
+passed in. With the plain `ExtensionClient` from `@dion-js/runtime`, call
+`client.setLibrary(...)`; until then every `library` call fails.
 
 ## Extension repositories
 An extension **repository** is a directory of built extensions plus a generated index. Repo

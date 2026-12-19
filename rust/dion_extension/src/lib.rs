@@ -108,6 +108,31 @@ mod tests {
         }
     }
 
+    fn test_entry() -> EntryDetailed {
+        EntryDetailed {
+            id: EntryId {
+                uid: "Some".to_string(),
+                iddata: Default::default(),
+            },
+            poster: Default::default(),
+            url: Default::default(),
+            titles: Default::default(),
+            author: Default::default(),
+            ui: Default::default(),
+            meta: Default::default(),
+            media_type: Default::default(),
+            status: Default::default(),
+            description: Default::default(),
+            language: Default::default(),
+            cover: Default::default(),
+            episodes: Default::default(),
+            genres: Default::default(),
+            rating: Default::default(),
+            views: Default::default(),
+            length: Default::default(),
+        }
+    }
+
     async fn setup_extension(path: &str, server: &MockServer) -> Result<Box<dyn Extension>> {
         let manager = DionExtensionAdapter::new(Box::new(TestAdapterClient {
             path: path.to_string(),
@@ -1116,6 +1141,7 @@ export default class {
                     uid: "Some".to_string(),
                     iddata: Default::default(),
                 },
+                test_entry(),
                 Default::default(),
                 None,
             )
@@ -1210,6 +1236,7 @@ export default class {
                     uid: "Some".to_string(),
                     iddata: Default::default(),
                 },
+                test_entry(),
                 Default::default(),
                 None,
             )

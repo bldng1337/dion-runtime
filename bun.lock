@@ -28,7 +28,7 @@
     },
     "js/lib": {
       "name": "@dion-js/runtime-lib",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "devDependencies": {
         "@biomejs/biome": "catalog:",
         "@dion-js/config": "workspace:*",
@@ -38,7 +38,7 @@
     },
     "js/lnreader_shim": {
       "name": "@dion-js/lnreader-shim",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@noble/ciphers": "2.2.0",
         "cheerio": "1.0.0-rc.12",
@@ -56,12 +56,13 @@
     },
     "js/repo_scripts": {
       "name": "@dion-js/extension-scripts",
-      "version": "0.7.0",
+      "version": "0.9.0",
       "bin": {
         "dion-bundle": "./bin/bundle.ts",
         "dion-build-index": "./bin/index.ts",
         "dion-create": "./bin/create.ts",
         "dion-build-site": "./bin/site.ts",
+        "dion-publish": "./bin/publish.ts",
       },
       "dependencies": {
         "@dion-js/runtime-types": "workspace:*",
@@ -77,7 +78,7 @@
     },
     "js/runtime": {
       "name": "@dion-js/runtime",
-      "version": "2.0.0",
+      "version": "3.0.1",
       "dependencies": {
         "@dion-js/runtime-types": "workspace:*",
       },
@@ -92,7 +93,7 @@
     },
     "js/runtime_types": {
       "name": "@dion-js/runtime-types",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "devDependencies": {
         "@js-temporal/polyfill": "^0.5.1",
       },
@@ -236,6 +237,26 @@
     },
     "tests/extensions/html": {
       "name": "html",
+      "version": "1.0.0",
+      "dependencies": {
+        "@dion-js/runtime-lib": "workspace:*",
+        "@dion-js/unit-test-utils": "workspace:*",
+        "valibot": "catalog:",
+      },
+      "devDependencies": {
+        "@biomejs/biome": "catalog:",
+        "@dion-js/config": "workspace:*",
+        "@dion-js/extension-scripts": "workspace:*",
+        "@dion-js/extension-test-utils": "workspace:*",
+        "@dion-js/extension-types": "catalog:",
+        "@dion-js/runtime": "catalog:",
+        "@dion-js/runtime-types": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "tests/extensions/library": {
+      "name": "library",
       "version": "1.0.0",
       "dependencies": {
         "@dion-js/runtime-lib": "workspace:*",
@@ -835,6 +856,8 @@
     "json-stringify-safe": ["json-stringify-safe@5.0.1", "", {}, "sha512-ZClg6AaYvamvYEE82d3Iyd3vSSIjQ+odgjaTzRuO3s7toCdFKczob2i0zCh7JE8kWn17yvAWhUVxvqGwUalsRA=="],
 
     "jsprim": ["jsprim@1.4.2", "", { "dependencies": { "assert-plus": "1.0.0", "extsprintf": "1.3.0", "json-schema": "0.4.0", "verror": "1.10.0" } }, "sha512-P2bSOMAc/ciLz6DzgjVlGJP9+BrJWu5UDGK70C2iweC5QBIeFf0ZXRvGjEj2uYgrY2MkAAhsSWHDWlFtEroZWw=="],
+
+    "library": ["library@workspace:tests/extensions/library"],
 
     "locate-path": ["locate-path@7.2.0", "", { "dependencies": { "p-locate": "^6.0.0" } }, "sha512-gvVijfZvn7R+2qyPX8mAuKcFGDf6Nc61GdvGafQsHL0sBIxfKzA+usWn4GFC/bk+QdwPUD4kWFJLhElipq+0VA=="],
 

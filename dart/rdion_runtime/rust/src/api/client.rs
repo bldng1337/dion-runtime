@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
 use dion_runtime::data::action::Action;
 use dion_runtime::data::extension::ExtensionData;
+use dion_runtime::data::library::{EntryImport, ImportResult, LibraryEntry, TrackStatus};
 use dion_runtime::data::permission::Permission;
 use dion_runtime::data::settings::SettingValue;
 use dion_runtime::data::source::EntryId;
@@ -27,6 +29,16 @@ impl ManagerClient {
     }
 }
 
+type SetEntryRatingFn =
+    dyn Fn(EntryId, Option<f64>, Option<DateTime<Utc>>) -> DartFnFuture<Option<bool>> + Send + Sync;
+type SetEntryStatusFn = dyn Fn(EntryId, Option<TrackStatus>, Option<DateTime<Utc>>) -> DartFnFuture<Option<bool>>
+    + Send
+    + Sync;
+type ImportEntriesFn =
+    dyn Fn(Vec<EntryImport>) -> DartFnFuture<Option<Vec<ImportResult>>> + Send + Sync;
+
+/// The library callbacks return None when the host failed; Dart callbacks
+/// must not throw, which flutter_rust_bridge turns into a panic.
 pub struct ExtensionClient {
     pub(super) cload_data: Arc<dyn Fn(String) -> DartFnFuture<String> + Send + Sync>,
     pub(super) cstore_data: Arc<dyn Fn(String, String) -> DartFnFuture<()> + Send + Sync>,
@@ -39,6 +51,12 @@ pub struct ExtensionClient {
     pub(super) cset_entry_setting:
         Arc<dyn Fn(EntryId, String, SettingValue) -> DartFnFuture<()> + Send + Sync>,
     pub(super) cstore_set: Arc<dyn Fn(String, String) -> DartFnFuture<()> + Send + Sync>,
+    pub(super) cget_library_entries:
+        Arc<dyn Fn() -> DartFnFuture<Option<Vec<LibraryEntry>>> + Send + Sync>,
+    pub(super) cset_entry_rating: Arc<SetEntryRatingFn>,
+    pub(super) cset_entry_status: Arc<SetEntryStatusFn>,
+    pub(super) cimport_entries: Arc<ImportEntriesFn>,
+    pub(super) cremove_entry: Arc<dyn Fn(EntryId) -> DartFnFuture<Option<bool>> + Send + Sync>,
 }
 
 impl ExtensionClient {
@@ -60,6 +78,23 @@ impl ExtensionClient {
             + Sync
             + 'static,
         store_set: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        get_library_entries: impl Fn() -> DartFnFuture<Option<Vec<LibraryEntry>>>
+            + Send
+            + Sync
+            + 'static,
+        set_entry_rating: impl Fn(EntryId, Option<f64>, Option<DateTime<Utc>>) -> DartFnFuture<Option<bool>>
+            + Send
+            + Sync
+            + 'static,
+        set_entry_status: impl Fn(EntryId, Option<TrackStatus>, Option<DateTime<Utc>>) -> DartFnFuture<Option<bool>>
+            + Send
+            + Sync
+            + 'static,
+        import_entries: impl Fn(Vec<EntryImport>) -> DartFnFuture<Option<Vec<ImportResult>>>
+            + Send
+            + Sync
+            + 'static,
+        remove_entry: impl Fn(EntryId) -> DartFnFuture<Option<bool>> + Send + Sync + 'static,
     ) -> Self {
         Self {
             cload_data: Arc::new(load_data),
@@ -71,6 +106,11 @@ impl ExtensionClient {
             cget_path: Arc::new(get_path),
             cset_entry_setting: Arc::new(set_entry_setting),
             cstore_set: Arc::new(store_set),
+            cget_library_entries: Arc::new(get_library_entries),
+            cset_entry_rating: Arc::new(set_entry_rating),
+            cset_entry_status: Arc::new(set_entry_status),
+            cimport_entries: Arc::new(import_entries),
+            cremove_entry: Arc::new(remove_entry),
         }
     }
 }

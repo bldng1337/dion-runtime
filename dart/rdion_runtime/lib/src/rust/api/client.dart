@@ -9,6 +9,7 @@ import '../frb_generated.dart';
 import '../third_party/dion_runtime/data/action.dart';
 import '../third_party/dion_runtime/data/custom_ui.dart';
 import '../third_party/dion_runtime/data/extension.dart';
+import '../third_party/dion_runtime/data/library.dart';
 import '../third_party/dion_runtime/data/permission.dart';
 import '../third_party/dion_runtime/data/settings.dart';
 import '../third_party/dion_runtime/data/source.dart';
@@ -27,7 +28,15 @@ abstract class ExtensionClient implements RustOpaqueInterface {
           required FutureOr<String> Function() getPath,
           required FutureOr<void> Function(EntryId, String, SettingValue)
               setEntrySetting,
-          required FutureOr<void> Function(String, String) storeSet}) =>
+          required FutureOr<void> Function(String, String) storeSet,
+          required FutureOr<List<LibraryEntry>?> Function() getLibraryEntries,
+          required FutureOr<bool?> Function(EntryId, double?, DateTime?)
+              setEntryRating,
+          required FutureOr<bool?> Function(EntryId, TrackStatus?, DateTime?)
+              setEntryStatus,
+          required FutureOr<List<ImportResult>?> Function(List<EntryImport>)
+              importEntries,
+          required FutureOr<bool?> Function(EntryId) removeEntry}) =>
       RustLib.instance.api.crateApiClientExtensionClientInit(
           loadData: loadData,
           storeData: storeData,
@@ -37,7 +46,12 @@ abstract class ExtensionClient implements RustOpaqueInterface {
           requestPermission: requestPermission,
           getPath: getPath,
           setEntrySetting: setEntrySetting,
-          storeSet: storeSet);
+          storeSet: storeSet,
+          getLibraryEntries: getLibraryEntries,
+          setEntryRating: setEntryRating,
+          setEntryStatus: setEntryStatus,
+          importEntries: importEntries,
+          removeEntry: removeEntry);
 }
 
 // Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ManagerClient>>

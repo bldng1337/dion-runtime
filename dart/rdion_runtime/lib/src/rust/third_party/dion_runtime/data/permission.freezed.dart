@@ -54,6 +54,8 @@ extension PermissionPatterns on Permission {
     TResult Function(Permission_Network value)? network,
     TResult Function(Permission_ActionPopup value)? actionPopup,
     TResult Function(Permission_ArbitraryNetwork value)? arbitraryNetwork,
+    TResult Function(Permission_Library value)? library_,
+    TResult Function(Permission_LibraryImport value)? libraryImport,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -66,6 +68,10 @@ extension PermissionPatterns on Permission {
         return actionPopup(_that);
       case Permission_ArbitraryNetwork() when arbitraryNetwork != null:
         return arbitraryNetwork(_that);
+      case Permission_Library() when library_ != null:
+        return library_(_that);
+      case Permission_LibraryImport() when libraryImport != null:
+        return libraryImport(_that);
       case _:
         return orElse();
     }
@@ -91,6 +97,8 @@ extension PermissionPatterns on Permission {
     required TResult Function(Permission_ActionPopup value) actionPopup,
     required TResult Function(Permission_ArbitraryNetwork value)
         arbitraryNetwork,
+    required TResult Function(Permission_Library value) library_,
+    required TResult Function(Permission_LibraryImport value) libraryImport,
   }) {
     final _that = this;
     switch (_that) {
@@ -102,6 +110,10 @@ extension PermissionPatterns on Permission {
         return actionPopup(_that);
       case Permission_ArbitraryNetwork():
         return arbitraryNetwork(_that);
+      case Permission_Library():
+        return library_(_that);
+      case Permission_LibraryImport():
+        return libraryImport(_that);
     }
   }
 
@@ -123,6 +135,8 @@ extension PermissionPatterns on Permission {
     TResult? Function(Permission_Network value)? network,
     TResult? Function(Permission_ActionPopup value)? actionPopup,
     TResult? Function(Permission_ArbitraryNetwork value)? arbitraryNetwork,
+    TResult? Function(Permission_Library value)? library_,
+    TResult? Function(Permission_LibraryImport value)? libraryImport,
   }) {
     final _that = this;
     switch (_that) {
@@ -134,6 +148,10 @@ extension PermissionPatterns on Permission {
         return actionPopup(_that);
       case Permission_ArbitraryNetwork() when arbitraryNetwork != null:
         return arbitraryNetwork(_that);
+      case Permission_Library() when library_ != null:
+        return library_(_that);
+      case Permission_LibraryImport() when libraryImport != null:
+        return libraryImport(_that);
       case _:
         return null;
     }
@@ -157,6 +175,8 @@ extension PermissionPatterns on Permission {
     TResult Function(List<String> domains)? network,
     TResult Function()? actionPopup,
     TResult Function()? arbitraryNetwork,
+    TResult Function(bool write)? library_,
+    TResult Function()? libraryImport,
     required TResult orElse(),
   }) {
     final _that = this;
@@ -169,6 +189,10 @@ extension PermissionPatterns on Permission {
         return actionPopup();
       case Permission_ArbitraryNetwork() when arbitraryNetwork != null:
         return arbitraryNetwork();
+      case Permission_Library() when library_ != null:
+        return library_(_that.write);
+      case Permission_LibraryImport() when libraryImport != null:
+        return libraryImport();
       case _:
         return orElse();
     }
@@ -193,6 +217,8 @@ extension PermissionPatterns on Permission {
     required TResult Function(List<String> domains) network,
     required TResult Function() actionPopup,
     required TResult Function() arbitraryNetwork,
+    required TResult Function(bool write) library_,
+    required TResult Function() libraryImport,
   }) {
     final _that = this;
     switch (_that) {
@@ -204,6 +230,10 @@ extension PermissionPatterns on Permission {
         return actionPopup();
       case Permission_ArbitraryNetwork():
         return arbitraryNetwork();
+      case Permission_Library():
+        return library_(_that.write);
+      case Permission_LibraryImport():
+        return libraryImport();
     }
   }
 
@@ -225,6 +255,8 @@ extension PermissionPatterns on Permission {
     TResult? Function(List<String> domains)? network,
     TResult? Function()? actionPopup,
     TResult? Function()? arbitraryNetwork,
+    TResult? Function(bool write)? library_,
+    TResult? Function()? libraryImport,
   }) {
     final _that = this;
     switch (_that) {
@@ -236,6 +268,10 @@ extension PermissionPatterns on Permission {
         return actionPopup();
       case Permission_ArbitraryNetwork() when arbitraryNetwork != null:
         return arbitraryNetwork();
+      case Permission_Library() when library_ != null:
+        return library_(_that.write);
+      case Permission_LibraryImport() when libraryImport != null:
+        return libraryImport();
       case _:
         return null;
     }
@@ -424,6 +460,90 @@ class Permission_ArbitraryNetwork extends Permission {
   @override
   String toString() {
     return 'Permission.arbitraryNetwork()';
+  }
+}
+
+/// @nodoc
+
+class Permission_Library extends Permission {
+  const Permission_Library({required this.write}) : super._();
+
+  final bool write;
+
+  /// Create a copy of Permission
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @pragma('vm:prefer-inline')
+  $Permission_LibraryCopyWith<Permission_Library> get copyWith =>
+      _$Permission_LibraryCopyWithImpl<Permission_Library>(this, _$identity);
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is Permission_Library &&
+            (identical(other.write, write) || other.write == write));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, write);
+
+  @override
+  String toString() {
+    return 'Permission.library_(write: $write)';
+  }
+}
+
+/// @nodoc
+abstract mixin class $Permission_LibraryCopyWith<$Res>
+    implements $PermissionCopyWith<$Res> {
+  factory $Permission_LibraryCopyWith(
+          Permission_Library value, $Res Function(Permission_Library) _then) =
+      _$Permission_LibraryCopyWithImpl;
+  @useResult
+  $Res call({bool write});
+}
+
+/// @nodoc
+class _$Permission_LibraryCopyWithImpl<$Res>
+    implements $Permission_LibraryCopyWith<$Res> {
+  _$Permission_LibraryCopyWithImpl(this._self, this._then);
+
+  final Permission_Library _self;
+  final $Res Function(Permission_Library) _then;
+
+  /// Create a copy of Permission
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  $Res call({
+    Object? write = null,
+  }) {
+    return _then(Permission_Library(
+      write: null == write
+          ? _self.write
+          : write // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ));
+  }
+}
+
+/// @nodoc
+
+class Permission_LibraryImport extends Permission {
+  const Permission_LibraryImport() : super._();
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType && other is Permission_LibraryImport);
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() {
+    return 'Permission.libraryImport()';
   }
 }
 

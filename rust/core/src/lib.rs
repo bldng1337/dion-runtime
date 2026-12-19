@@ -245,6 +245,7 @@ mod test {
             &self,
             source: Source,
             epid: EpisodeId,
+            _entry: EntryDetailed,
             settings: HashMap<String, Setting>,
             token: Option<CancellationToken>,
         ) -> Result<SourceResult> {

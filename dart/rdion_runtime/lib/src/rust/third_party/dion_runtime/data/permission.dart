@@ -26,4 +26,15 @@ sealed class Permission with _$Permission {
   }) = Permission_Network;
   const factory Permission.actionPopup() = Permission_ActionPopup;
   const factory Permission.arbitraryNetwork() = Permission_ArbitraryNetwork;
+
+  /// Read the library entries the extension is bound or attached to, with
+  /// their rating, note and status. `write` also allows setting their rating
+  /// and status.
+  const factory Permission.library_({
+    required bool write,
+  }) = Permission_Library;
+
+  /// Add entries bound to the extension itself to the library, and remove
+  /// them again.
+  const factory Permission.libraryImport() = Permission_LibraryImport;
 }

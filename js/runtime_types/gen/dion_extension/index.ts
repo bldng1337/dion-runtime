@@ -69,6 +69,7 @@ export interface SourceProcessorExtension {
 		source: Source,
 		epid: EpisodeId,
 		settings: Record<string, Setting>,
+		entry: EntryDetailed,
 	): Promise<SourceResult>;
 }
 

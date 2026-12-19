@@ -78,6 +78,11 @@ void main() {
           getPath: () {
             return "./../../../tests/dion/native";
           },
+          getLibraryEntries: () => const [],
+          setEntryRating: (entry, rating, changedAt) => false,
+          setEntryStatus: (entry, status, changedAt) => false,
+          importEntries: (entries) => const [],
+          removeEntry: (entry) => false,
         );
       },
     );
@@ -114,6 +119,7 @@ void main() {
       await ext.mapSource(
         source: source.source,
         epid: const EpisodeId(iddata: "asd", uid: "asd"),
+        entry: entry.entry,
         settings: {},
       );
       await ext.search(filter: "", page: 2, settings: {});

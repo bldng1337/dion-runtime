@@ -13,6 +13,7 @@ mod test {
         extension::{ExtensionData, ExtensionType, SourceOpenType},
         extension_manager::ExtensionManagerData,
         extension_repo::{ExtensionKind, ExtensionRepo, RemoteExtension, RemoteExtensionResult},
+        library::{EntryImport, ImportResult, LibraryEntry, TrackStatus},
         permission::Permission,
         settings::{DropdownOption, Setting, SettingKind, SettingValue, SettingsUI},
         source::{
@@ -213,6 +214,16 @@ mod test {
             EntryActivity::EpisodeActivity { progress: 0 },
             EntryActivity::EpisodeActivity { progress: 50 },
             EntryActivity::EpisodeActivity { progress: 100 },
+            EntryActivity::RatingActivity { rating: Some(0.7) },
+            EntryActivity::RatingActivity { rating: None },
+            EntryActivity::NoteActivity {
+                note: Some("Great so far".to_string()),
+            },
+            EntryActivity::NoteActivity { note: None },
+            EntryActivity::StatusActivity {
+                status: Some(TrackStatus::Completed),
+            },
+            EntryActivity::StatusActivity { status: None },
         ]
     }
 
@@ -636,8 +647,18 @@ mod test {
 
     fn generate_all_extension_types() -> Vec<ExtensionType> {
         vec![
-            ExtensionType::EntryProvider { has_search: true },
-            ExtensionType::EntryProvider { has_search: false },
+            ExtensionType::EntryProvider {
+                has_search: true,
+                has_sources: true,
+            },
+            ExtensionType::EntryProvider {
+                has_search: false,
+                has_sources: true,
+            },
+            ExtensionType::EntryProvider {
+                has_search: true,
+                has_sources: false,
+            },
             ExtensionType::SourceProcessor {
                 sourcetypes: HashSet::from([SourceType::Pdf]),
                 opentype: HashSet::from([SourceOpenType::Download]),
@@ -683,7 +704,10 @@ mod test {
                 lang: vec![],
                 nsfw: false,
                 media_type: HashSet::from([MediaType::Video]),
-                extension_type: HashSet::from([ExtensionType::EntryProvider { has_search: true }]),
+                extension_type: HashSet::from([ExtensionType::EntryProvider {
+                    has_search: true,
+                    has_sources: true,
+                }]),
                 repo: None,
                 version: "1.0".to_string(),
                 license: "MIT".to_string(),
@@ -730,7 +754,10 @@ mod test {
                 lang: vec!["en".to_string()],
                 nsfw: true,
                 media_type: HashSet::from([MediaType::Video, MediaType::Audio]),
-                extension_type: HashSet::from([ExtensionType::EntryProvider { has_search: false }]),
+                extension_type: HashSet::from([ExtensionType::EntryProvider {
+                    has_search: false,
+                    has_sources: true,
+                }]),
                 repo: None,
                 version: "1.5".to_string(),
                 license: "GPL-3.0".to_string(),
@@ -909,6 +936,9 @@ mod test {
             },
             Permission::ActionPopup,
             Permission::ArbitraryNetwork,
+            Permission::Library { write: false },
+            Permission::Library { write: true },
+            Permission::LibraryImport,
         ]
     }
 
@@ -1552,6 +1582,80 @@ mod test {
     }
 
     // ============================================================================
+    // LIBRARY MODULE GENERATORS
+    // ============================================================================
+
+    fn generate_all_track_statuses() -> Vec<TrackStatus> {
+        vec![
+            TrackStatus::Current,
+            TrackStatus::Completed,
+            TrackStatus::Planning,
+            TrackStatus::Paused,
+            TrackStatus::Dropped,
+        ]
+    }
+
+    fn generate_all_library_entries() -> Vec<LibraryEntry> {
+        let entries = generate_all_entry_detailed();
+        let settings = generate_all_settings();
+        vec![
+            LibraryEntry {
+                entry: entries[0].clone(),
+                settings: HashMap::new(),
+                bound: false,
+                rating: None,
+                note: None,
+                status: None,
+                progress: 0,
+            },
+            LibraryEntry {
+                entry: entries[1].clone(),
+                settings: HashMap::from([("bound_media".to_string(), settings[0].clone())]),
+                bound: true,
+                rating: Some(0.85),
+                note: Some("Rewatch".to_string()),
+                status: Some(TrackStatus::Current),
+                progress: 12,
+            },
+        ]
+    }
+
+    fn generate_all_entry_imports() -> Vec<EntryImport> {
+        let entries = generate_all_entry_detailed();
+        let settings = generate_all_settings();
+        vec![
+            EntryImport {
+                entry: entries[0].clone(),
+                settings: HashMap::new(),
+                entry_settings: HashMap::new(),
+                status: None,
+                progress: None,
+                rating: None,
+            },
+            EntryImport {
+                entry: entries[1].clone(),
+                settings: HashMap::from([("source".to_string(), settings[0].clone())]),
+                entry_settings: HashMap::from([("bound_media".to_string(), settings[1].clone())]),
+                status: Some(TrackStatus::Planning),
+                progress: Some(3),
+                rating: Some(0.5),
+            },
+        ]
+    }
+
+    fn generate_all_import_results() -> Vec<ImportResult> {
+        let ids = generate_all_entry_ids();
+        vec![
+            ImportResult::Added { id: ids[0].clone() },
+            ImportResult::Exists { id: ids[1].clone() },
+            ImportResult::Failed {
+                id: ids[0].clone(),
+                error: "Entry has no title".to_string(),
+            },
+        ]
+    }
+
+    // ============================================================================
     // MAIN TEST FUNCTION
     // ============================================================================
 
@@ -1598,6 +1702,12 @@ mod test {
         );
         write_json_array("ExtensionRepo", &generate_all_extension_repos());
         write_json_array("ExtensionKind", &generate_all_extension_kinds());
+
+        // library.rs types
+        write_json_array("TrackStatus", &generate_all_track_statuses());
+        write_json_array("LibraryEntry", &generate_all_library_entries());
+        write_json_array("EntryImport", &generate_all_entry_imports());
+        write_json_array("ImportResult", &generate_all_import_results());
 
         // permission.rs types
         write_json_array("Permission", &generate_all_permissions());

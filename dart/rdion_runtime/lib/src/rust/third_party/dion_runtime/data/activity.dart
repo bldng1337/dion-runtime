@@ -6,6 +6,7 @@ import 'dart:convert';
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../../../frb_generated.dart';
+import 'library.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'activity.freezed.dart';
@@ -19,4 +20,15 @@ sealed class EntryActivity with _$EntryActivity {
   const factory EntryActivity.episodeActivity({
     required int progress,
   }) = EntryActivity_EpisodeActivity;
+
+  /// The user's rating changed, from 0 to 1.
+  const factory EntryActivity.ratingActivity({
+    double? rating,
+  }) = EntryActivity_RatingActivity;
+  const factory EntryActivity.noteActivity({
+    String? note,
+  }) = EntryActivity_NoteActivity;
+  const factory EntryActivity.statusActivity({
+    TrackStatus? status,
+  }) = EntryActivity_StatusActivity;
 }

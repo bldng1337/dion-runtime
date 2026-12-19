@@ -26,6 +26,7 @@ async function build(): Promise<string> {
 			"cache",
 			"filesystem",
 			"metadata",
+			"library",
 		],
 		format: "esm",
 	});

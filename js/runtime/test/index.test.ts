@@ -154,6 +154,7 @@ test("DionExtensionManager", async () => {
 			{
 				uid: "epid",
 			},
+			entry.entry,
 			{},
 		);
 

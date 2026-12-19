@@ -123,6 +123,7 @@ pub trait Extension: Send + Sync {
         &self,
         source: Source,
         epid: EpisodeId,
+        entry: EntryDetailed,
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<SourceResult>;

@@ -312,12 +312,13 @@ impl ProxyExtension {
         &self,
         source: Source,
         epid: EpisodeId,
+        entry: EntryDetailed,
         settings: HashMap<String, Setting>,
         token: Option<RustAutoOpaque<CancelToken>>,
     ) -> Result<SourceResult> {
         self.inner
             .inner
-            .map_source(source, epid, settings, shared_token(token).await)
+            .map_source(source, epid, entry, settings, shared_token(token).await)
             .await
     }
 

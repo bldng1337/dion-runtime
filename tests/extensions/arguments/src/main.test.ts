@@ -57,6 +57,7 @@ test("test arguments", async () => {
 		{
 			uid: "epid",
 		},
+		entry.entry,
 		{},
 	);
 });

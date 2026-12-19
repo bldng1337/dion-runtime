@@ -314,6 +314,49 @@ void main() {
     }
   });
 
+  test("JsonTrackStatus", () {
+    final data = File("$path/TrackStatus.json").readAsStringSync();
+    final json = jsonDecode(data) as List;
+    for (int i = 0; i < json.length; i++) {
+      final item = json[i];
+      final status = JsonTrackStatus.fromJson(item);
+      expect(status.toJson(), equals(item));
+      expect(JsonTrackStatus.fromJson(status.toJson()), equals(status));
+    }
+  });
+
+  // Object equality not asserted for the library types: they hold Maps and
+  // EntryDetailed, which compare by identity.
+  test("JsonLibraryEntry", () {
+    final data = File("$path/LibraryEntry.json").readAsStringSync();
+    final json = jsonDecode(data) as List;
+    for (int i = 0; i < json.length; i++) {
+      final item = json[i];
+      final encoded = JsonLibraryEntry.fromJson(item).toJson();
+      _deepEquals(encoded, item, "LibraryEntry[$i]");
+    }
+  });
+
+  test("JsonEntryImport", () {
+    final data = File("$path/EntryImport.json").readAsStringSync();
+    final json = jsonDecode(data) as List;
+    for (int i = 0; i < json.length; i++) {
+      final item = json[i];
+      final encoded = JsonEntryImport.fromJson(item).toJson();
+      _deepEquals(encoded, item, "EntryImport[$i]");
+    }
+  });
+
+  test("JsonImportResult", () {
+    final data = File("$path/ImportResult.json").readAsStringSync();
+    final json = jsonDecode(data) as List;
+    for (int i = 0; i < json.length; i++) {
+      final item = json[i];
+      final encoded = JsonImportResult.fromJson(item).toJson();
+      _deepEquals(encoded, item, "ImportResult[$i]");
+    }
+  });
+
   test("JsonSettingKind", () {
     final data = File("$path/SettingKind.json").readAsStringSync();
     final json = jsonDecode(data) as List;

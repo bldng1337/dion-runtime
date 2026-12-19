@@ -62,6 +62,7 @@ export default class extends DefaultExtension {
 		source: Source,
 		epid: EpisodeId,
 		settings: Record<string, Setting>,
+		entry: EntryDetailed,
 	): Promise<SourceResult> {
 		assert(
 			typeof source === "object" && source !== null,
@@ -75,7 +76,11 @@ export default class extends DefaultExtension {
 			typeof settings === "object" && settings !== null,
 			"Argument settings of mapSource is not an object",
 		);
-		return super.mapSource(source, epid, settings);
+		assert(
+			typeof entry === "object" && typeof entry.id?.uid === "string",
+			"Argument entry of mapSource is not an entry",
+		);
+		return super.mapSource(source, epid, settings, entry);
 	}
 
 	onEntryActivity(

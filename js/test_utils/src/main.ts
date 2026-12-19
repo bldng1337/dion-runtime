@@ -15,6 +15,9 @@ import type {
 } from "@dion-js/runtime-types/runtime";
 import { Parser } from "m3u8-parser";
 import fetch from "node-fetch";
+import { MockLibrary } from "./library.js";
+
+export { MockLibrary } from "./library.js";
 
 export class MockExtensionClient {
 	name: string;
@@ -39,8 +42,14 @@ export class MockExtensionClient {
 		) => void
 	>;
 	storeSet: Mock<(err: Error | null, key: string, value: unknown) => void>;
-	constructor(extdata: ExtensionData, basepath: string) {
+	library: MockLibrary;
+	constructor(
+		extdata: ExtensionData,
+		basepath: string,
+		library: MockLibrary = new MockLibrary(),
+	) {
 		this.name = extdata.name;
+		this.library = library;
 		this.loadData = mock((_err: Error | null, _arg: unknown) => "");
 		this.storeData = mock(
 			(_err: Error | null, _key: unknown, _arg: unknown): void => {
@@ -79,6 +88,13 @@ export class MockExtensionClient {
 			this.getPath,
 			this.setEntrySetting,
 			this.storeSet,
+		);
+		this.client.setLibrary(
+			library.getEntries,
+			library.setRating,
+			library.setStatus,
+			library.importEntries,
+			library.removeEntry,
 		);
 	}
 }

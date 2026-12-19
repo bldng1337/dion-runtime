@@ -274,6 +274,18 @@ extension JsonEntryActivity on EntryActivity {
             "type": "EpisodeActivity",
             "progress": progress,
           },
+        EntryActivity_RatingActivity(:final rating) => {
+            "type": "RatingActivity",
+            "rating": rating,
+          },
+        EntryActivity_NoteActivity(:final note) => {
+            "type": "NoteActivity",
+            "note": note,
+          },
+        EntryActivity_StatusActivity(:final status) => {
+            "type": "StatusActivity",
+            "status": status?.toJson(),
+          },
       };
 
   static EntryActivity fromJson(dynamic value) {
@@ -281,6 +293,18 @@ extension JsonEntryActivity on EntryActivity {
     switch (type) {
       case "EpisodeActivity":
         return EntryActivity.episodeActivity(progress: value["progress"]);
+      case "RatingActivity":
+        return EntryActivity.ratingActivity(
+          rating: (value["rating"] as num?)?.toDouble(),
+        );
+      case "NoteActivity":
+        return EntryActivity.noteActivity(note: value["note"]);
+      case "StatusActivity":
+        return EntryActivity.statusActivity(
+          status: value["status"] == null
+              ? null
+              : JsonTrackStatus.fromJson(value["status"]),
+        );
       default:
         throw FormatException("Unknown EntryActivity type: $type");
     }
@@ -1158,9 +1182,10 @@ extension JsonSourceOpenType on SourceOpenType {
 
 extension JsonExtensionType on ExtensionType {
   dynamic toJson() => switch (this) {
-        ExtensionType_EntryProvider(:final hasSearch) => {
+        ExtensionType_EntryProvider(:final hasSearch, :final hasSources) => {
             "type": "EntryProvider",
             "has_search": hasSearch,
+            "has_sources": hasSources,
           },
         ExtensionType_SourceProcessor(:final sourcetypes, :final opentype) => {
             "type": "SourceProcessor",
@@ -1186,7 +1211,10 @@ extension JsonExtensionType on ExtensionType {
     final type = value["type"] as String;
     switch (type) {
       case "EntryProvider":
-        return ExtensionType.entryProvider(hasSearch: value["has_search"]);
+        return ExtensionType.entryProvider(
+          hasSearch: value["has_search"],
+          hasSources: value["has_sources"] ?? true,
+        );
       case "SourceProcessor":
         return ExtensionType.sourceProcessor(
           sourcetypes: (value["sourcetypes"] as List)
@@ -1340,6 +1368,11 @@ extension JsonPermission on Permission {
           },
         Permission_ActionPopup() => {"type": "ActionPopup"},
         Permission_ArbitraryNetwork() => {"type": "ArbitraryNetwork"},
+        Permission_Library(:final write) => {
+            "type": "Library",
+            "write": write,
+          },
+        Permission_LibraryImport() => {"type": "LibraryImport"},
       };
 
   static Permission fromJson(dynamic value) {
@@ -1360,6 +1393,10 @@ extension JsonPermission on Permission {
         return const Permission.actionPopup();
       case "ArbitraryNetwork":
         return const Permission.arbitraryNetwork();
+      case "Library":
+        return Permission.library_(write: value["write"] ?? false);
+      case "LibraryImport":
+        return const Permission.libraryImport();
       default:
         throw FormatException("Unknown Permission type: $type");
     }
@@ -2065,5 +2102,102 @@ extension JsonAuthCreds on AuthCreds {
       default:
         throw FormatException("Unknown AuthCreds type: $type");
     }
+  }
+}
+
+extension JsonTrackStatus on TrackStatus {
+  dynamic toJson() => switch (this) {
+        TrackStatus.current => "Current",
+        TrackStatus.completed => "Completed",
+        TrackStatus.planning => "Planning",
+        TrackStatus.paused => "Paused",
+        TrackStatus.dropped => "Dropped",
+      };
+
+  static TrackStatus fromJson(dynamic value) => switch (value.toString()) {
+        "Current" => TrackStatus.current,
+        "Completed" => TrackStatus.completed,
+        "Planning" => TrackStatus.planning,
+        "Paused" => TrackStatus.paused,
+        "Dropped" => TrackStatus.dropped,
+        _ => throw FormatException("Unknown TrackStatus: $value"),
+      };
+}
+
+Map<String, Setting> _settingsFromJson(dynamic value) =>
+    ((value as Map?) ?? const {}).map(
+      (key, v) => MapEntry(key as String, JsonSetting.fromJson(v)),
+    );
+
+extension JsonLibraryEntry on LibraryEntry {
+  dynamic toJson() => {
+        "entry": entry.toJson(),
+        "settings": settings.map((key, value) => MapEntry(key, value.toJson())),
+        "bound": bound,
+        "rating": rating,
+        "note": note,
+        "status": status?.toJson(),
+        "progress": progress,
+      };
+
+  static LibraryEntry fromJson(dynamic value) => LibraryEntry(
+        entry: JsonEntryDetailed.fromJson(value["entry"]),
+        settings: _settingsFromJson(value["settings"]),
+        bound: value["bound"],
+        rating: (value["rating"] as num?)?.toDouble(),
+        note: value["note"],
+        status: value["status"] == null
+            ? null
+            : JsonTrackStatus.fromJson(value["status"]),
+        progress: value["progress"],
+      );
+}
+
+extension JsonEntryImport on EntryImport {
+  dynamic toJson() => {
+        "entry": entry.toJson(),
+        "settings": settings.map((key, value) => MapEntry(key, value.toJson())),
+        "entry_settings":
+            entrySettings.map((key, value) => MapEntry(key, value.toJson())),
+        "status": status?.toJson(),
+        "progress": progress,
+        "rating": rating,
+      };
+
+  static EntryImport fromJson(dynamic value) => EntryImport(
+        entry: JsonEntryDetailed.fromJson(value["entry"]),
+        settings: _settingsFromJson(value["settings"]),
+        entrySettings: _settingsFromJson(value["entry_settings"]),
+        status: value["status"] == null
+            ? null
+            : JsonTrackStatus.fromJson(value["status"]),
+        progress: value["progress"],
+        rating: (value["rating"] as num?)?.toDouble(),
+      );
+}
+
+extension JsonImportResult on ImportResult {
+  dynamic toJson() => switch (this) {
+        ImportResult_Added(:final id) => {"type": "Added", "id": id.toJson()},
+        ImportResult_Exists(:final id) => {
+            "type": "Exists",
+            "id": id.toJson(),
+          },
+        ImportResult_Failed(:final id, :final error) => {
+            "type": "Failed",
+            "id": id.toJson(),
+            "error": error,
+          },
+      };
+
+  static ImportResult fromJson(dynamic value) {
+    final type = value["type"] as String;
+    final id = JsonEntryId.fromJson(value["id"]);
+    return switch (type) {
+      "Added" => ImportResult.added(id: id),
+      "Exists" => ImportResult.exists(id: id),
+      "Failed" => ImportResult.failed(id: id, error: value["error"]),
+      _ => throw FormatException("Unknown ImportResult type: $type"),
+    };
   }
 }

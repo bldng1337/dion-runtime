@@ -585,6 +585,7 @@ impl Extension for MihonExtension {
         &self,
         source: Source,
         _epid: EpisodeId,
+        _entry: EntryDetailed,
         settings: HashMap<String, Setting>,
         _token: Option<CancellationToken>,
     ) -> Result<SourceResult> {

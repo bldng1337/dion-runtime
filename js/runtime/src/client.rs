@@ -2,6 +2,8 @@
 
 use anyhow::bail;
 use anyhow::Result;
+use chrono::{DateTime, Utc};
+use dion_runtime::data::library::{EntryImport, ImportResult, LibraryEntry, TrackStatus};
 use dion_runtime::data::settings::SettingValue;
 use dion_runtime::data::source::EntryId;
 use dion_runtime::{
@@ -14,7 +16,10 @@ use napi::{
   tokio::sync::oneshot,
 };
 use napi_derive::napi;
-use std::{fmt::Debug, sync::Arc};
+use std::{
+  fmt::Debug,
+  sync::{Arc, RwLock},
+};
 
 fn secure_key(key: &str) -> String {
   format!("__secure__.{key}")
@@ -29,6 +34,18 @@ struct ClientExtensionHandlerInner {
   set_entry_setting:
     ThreadsafeFunction<FnArgs<(serde_json::Value, serde_json::Value, serde_json::Value)>, ()>,
   store_set: ThreadsafeFunction<FnArgs<(String, serde_json::Value)>, ()>,
+  library: RwLock<Option<Arc<LibraryHandlers>>>,
+}
+
+type SetFieldFn =
+  ThreadsafeFunction<FnArgs<(serde_json::Value, serde_json::Value, serde_json::Value)>, bool>;
+
+struct LibraryHandlers {
+  get_entries: ThreadsafeFunction<(), serde_json::Value>,
+  set_rating: SetFieldFn,
+  set_status: SetFieldFn,
+  import_entries: ThreadsafeFunction<serde_json::Value, serde_json::Value>,
+  remove_entry: ThreadsafeFunction<serde_json::Value, bool>,
 }
 
 impl Debug for ClientExtensionHandlerInner {
@@ -78,7 +95,44 @@ impl ClientExtensionHandler {
         get_path,
         set_entry_setting,
         store_set,
+        library: RwLock::new(None),
       }),
+    }
+  }
+
+  /// Gives the extensions using this client a library. Without one, every
+  /// call of the `library` module fails.
+  #[napi(
+    ts_args_type = "getEntries: ((err: Error | null, ) => LibraryEntry[]), setRating: ((err: Error | null, entry: EntryId, rating: number | null, changedAt: string | null) => boolean), setStatus: ((err: Error | null, entry: EntryId, status: TrackStatus | null, changedAt: string | null) => boolean), importEntries: ((err: Error | null, entries: EntryImport[]) => ImportResult[]), removeEntry: ((err: Error | null, entry: EntryId) => boolean)"
+  )]
+  pub fn set_library(
+    &self,
+    get_entries: ThreadsafeFunction<(), serde_json::Value>,
+    set_rating: SetFieldFn,
+    set_status: SetFieldFn,
+    import_entries: ThreadsafeFunction<serde_json::Value, serde_json::Value>,
+    remove_entry: ThreadsafeFunction<serde_json::Value, bool>,
+  ) {
+    let handlers = LibraryHandlers {
+      get_entries,
+      set_rating,
+      set_status,
+      import_entries,
+      remove_entry,
+    };
+    *self
+      .inner
+      .library
+      .write()
+      .unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(handlers));
+  }
+}
+
+impl ClientExtensionHandler {
+  fn library(&self) -> Result<Arc<LibraryHandlers>> {
+    match &*self.inner.library.read().unwrap_or_else(|e| e.into_inner()) {
+      Some(library) => Ok(library.clone()),
+      None => bail!("this client has no library, call setLibrary first"),
     }
   }
 }
@@ -159,6 +213,70 @@ impl ExtensionClient for ClientExtensionHandler {
   async fn get_path(&self) -> Result<String> {
     let res = self.inner.get_path.call_async(Ok(())).await?;
     Ok(res)
+  }
+
+  async fn get_library_entries(&self) -> Result<Vec<LibraryEntry>> {
+    let res = self.library()?.get_entries.call_async(Ok(())).await?;
+    Ok(serde_json::from_value(res)?)
+  }
+
+  async fn set_entry_rating(
+    &self,
+    entry: EntryId,
+    rating: Option<f64>,
+    changed_at: Option<DateTime<Utc>>,
+  ) -> Result<bool> {
+    let args = (
+      serde_json::to_value(entry)?,
+      serde_json::to_value(rating)?,
+      serde_json::to_value(changed_at)?,
+    );
+    Ok(
+      self
+        .library()?
+        .set_rating
+        .call_async(Ok(args.into()))
+        .await?,
+    )
+  }
+
+  async fn set_entry_status(
+    &self,
+    entry: EntryId,
+    status: Option<TrackStatus>,
+    changed_at: Option<DateTime<Utc>>,
+  ) -> Result<bool> {
+    let args = (
+      serde_json::to_value(entry)?,
+      serde_json::to_value(status)?,
+      serde_json::to_value(changed_at)?,
+    );
+    Ok(
+      self
+        .library()?
+        .set_status
+        .call_async(Ok(args.into()))
+        .await?,
+    )
+  }
+
+  async fn import_entries(&self, entries: Vec<EntryImport>) -> Result<Vec<ImportResult>> {
+    let res = self
+      .library()?
+      .import_entries
+      .call_async(Ok(serde_json::to_value(entries)?))
+      .await?;
+    Ok(serde_json::from_value(res)?)
+  }
+
+  async fn remove_entry(&self, entry: EntryId) -> Result<bool> {
+    Ok(
+      self
+        .library()?
+        .remove_entry
+        .call_async(Ok(serde_json::to_value(entry)?))
+        .await?,
+    )
   }
 }
 

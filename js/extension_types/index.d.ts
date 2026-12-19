@@ -71,6 +71,55 @@ declare module "setting" {
 	): Promise<void>;
 }
 
+/**
+ * The host's library, limited to entries the extension is bound to or attached
+ * to as entry extension. Every call prompts for its permission the first time:
+ * reads need `{ type: "Library", write: false }`, `setRating`/`setStatus` need
+ * `{ type: "Library", write: true }`, `importEntries`/`removeEntry` need
+ * `{ type: "LibraryImport" }`. A denied permission rejects the call.
+ */
+declare module "library" {
+	import type {
+		EntryId,
+		EntryImport,
+		ImportResult,
+		LibraryEntry,
+		TimestampInput,
+		TrackStatus,
+	} from "@dion-js/runtime-types/runtime";
+
+	export function getEntries(): Promise<LibraryEntry[]>;
+	/**
+	 * Sets the user's rating, from 0 to 1, or clears it with null.
+	 *
+	 * `changedAt` is when the value changed at its origin, e.g. a tracker's
+	 * `updatedAt`. The host keeps whichever of its own value and this one
+	 * changed last, and resolves false when it kept its own. Without it the
+	 * write counts as happening now.
+	 */
+	export function setRating(
+		entry: EntryId,
+		rating: number | null,
+		changedAt?: TimestampInput,
+	): Promise<boolean>;
+	/** Sets where the entry stands on the user's list; see `setRating`. */
+	export function setStatus(
+		entry: EntryId,
+		status: TrackStatus | null,
+		changedAt?: TimestampInput,
+	): Promise<boolean>;
+	/**
+	 * Adds entries with the extension as their source and as their entry
+	 * extension. An entry the library already holds from this extension is
+	 * left as it is (`Exists`).
+	 */
+	export function importEntries(
+		entries: EntryImport[],
+	): Promise<ImportResult[]>;
+	/** Removes an entry whose source is the extension. */
+	export function removeEntry(entry: EntryId): Promise<boolean>;
+}
+
 declare module "action" {
 	import type { Action } from "@dion-js/runtime-types/runtime";
 

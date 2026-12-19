@@ -263,13 +263,14 @@ impl ExtensionProxy {
   }
 
   #[napi(
-    ts_args_type = "source: Source, epid: EpisodeId, settings: Record<string, Setting>, token?: CancelToken",
+    ts_args_type = "source: Source, epid: EpisodeId, entry: EntryDetailed, settings: Record<string, Setting>, token?: CancelToken",
     ts_return_type = "Promise<SourceResult>"
   )]
   pub async fn map_source(
     &self,
     source: serde_json::Value,
     epid: serde_json::Value,
+    entry: serde_json::Value,
     settings: HashMap<String, serde_json::Value>,
     token: Option<&CancelTokenProxy>,
   ) -> Result<serde_json::Value, napi::Error> {
@@ -285,6 +286,7 @@ impl ExtensionProxy {
       .map_source(
         source,
         serde_json::from_value(epid).map_to_node()?,
+        serde_json::from_value(entry).map_to_node()?,
         mapsettings,
         token,
       )

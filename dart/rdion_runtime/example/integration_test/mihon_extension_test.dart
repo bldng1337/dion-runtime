@@ -290,6 +290,11 @@ Future<rdion.ManagerClient> _createMockManagerClient({
         getPath: () => clientDir,
         setEntrySetting: (id, key, value) {},
         storeSet: (key, value) {},
+        getLibraryEntries: () => const [],
+        setEntryRating: (entry, rating, changedAt) => false,
+        setEntryStatus: (entry, status, changedAt) => false,
+        importEntries: (entries) => const [],
+        removeEntry: (entry) => false,
       );
     },
   );

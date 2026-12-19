@@ -1,11 +1,16 @@
 use core::fmt;
 use std::fmt::Debug;
 
-use anyhow::Result;
+use anyhow::{anyhow, Result};
+use chrono::{DateTime, Utc};
 use dion_runtime::{
     client_data::{AdapterClient, ExtensionClient},
     data::{
-        action::Action, extension::ExtensionData, permission::Permission, settings::SettingValue,
+        action::Action,
+        extension::ExtensionData,
+        library::{EntryImport, ImportResult, LibraryEntry, TrackStatus},
+        permission::Permission,
+        settings::SettingValue,
         source::EntryId,
     },
 };
@@ -25,6 +30,11 @@ impl Clone for ProxyExtensionClient {
             cget_path: self.cget_path.clone(),
             cset_entry_setting: self.cset_entry_setting.clone(),
             cstore_set: self.cstore_set.clone(),
+            cget_library_entries: self.cget_library_entries.clone(),
+            cset_entry_rating: self.cset_entry_rating.clone(),
+            cset_entry_status: self.cset_entry_status.clone(),
+            cimport_entries: self.cimport_entries.clone(),
+            cremove_entry: self.cremove_entry.clone(),
         }
     }
 }
@@ -87,6 +97,46 @@ impl ExtensionClient for ProxyExtensionClient {
     async fn get_path(&self) -> Result<String> {
         let res = (self.cget_path.as_ref())().await;
         Ok(res)
+    }
+
+    async fn get_library_entries(&self) -> Result<Vec<LibraryEntry>> {
+        (self.cget_library_entries.as_ref())()
+            .await
+            .ok_or_else(|| anyhow!("the host failed to read the library"))
+    }
+
+    async fn set_entry_rating(
+        &self,
+        entry: EntryId,
+        rating: Option<f64>,
+        changed_at: Option<DateTime<Utc>>,
+    ) -> Result<bool> {
+        (self.cset_entry_rating.as_ref())(entry, rating, changed_at)
+            .await
+            .ok_or_else(|| anyhow!("the host failed to set the rating"))
+    }
+
+    async fn set_entry_status(
+        &self,
+        entry: EntryId,
+        status: Option<TrackStatus>,
+        changed_at: Option<DateTime<Utc>>,
+    ) -> Result<bool> {
+        (self.cset_entry_status.as_ref())(entry, status, changed_at)
+            .await
+            .ok_or_else(|| anyhow!("the host failed to set the status"))
+    }
+
+    async fn import_entries(&self, entries: Vec<EntryImport>) -> Result<Vec<ImportResult>> {
+        (self.cimport_entries.as_ref())(entries)
+            .await
+            .ok_or_else(|| anyhow!("the host failed to import the entries"))
+    }
+
+    async fn remove_entry(&self, entry: EntryId) -> Result<bool> {
+        (self.cremove_entry.as_ref())(entry)
+            .await
+            .ok_or_else(|| anyhow!("the host failed to remove the entry"))
     }
 }
 

@@ -54,6 +54,13 @@ export interface TimestampObject {
 			"timestamp: TimestampInput; display: TimestampType",
 			path,
 		);
+		// specta 1 never marks fields of enum variants optional; serde defaults this one, so manifests written before it existed stay valid.
+		content = replaceOnce(
+			content,
+			"has_search: boolean; has_sources: boolean",
+			"has_search: boolean; has_sources?: boolean",
+			path,
+		);
 		writeFileSync(path, content);
 	}
 
@@ -80,6 +87,12 @@ export interface TimestampObject {
 			content,
 			"timestamp: v.string(), display: TimestampType",
 			"timestamp: timestampInput, display: TimestampType",
+			path,
+		);
+		content = replaceOnce(
+			content,
+			"has_search: v.boolean(), has_sources: v.boolean()",
+			"has_search: v.boolean(), has_sources: v.optional(v.boolean())",
 			path,
 		);
 		writeFileSync(path, content);

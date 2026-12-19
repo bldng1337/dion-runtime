@@ -223,7 +223,10 @@ impl PluginPackage {
             lang: self.language().into_iter().collect(),
             nsfw: false,
             media_type: HashSet::from([MediaType::Book]),
-            extension_type: HashSet::from([ExtensionType::EntryProvider { has_search: true }]),
+            extension_type: HashSet::from([ExtensionType::EntryProvider {
+                has_search: true,
+                has_sources: true,
+            }]),
             repo: self.repo_url.clone(),
             version,
             license: String::new(),

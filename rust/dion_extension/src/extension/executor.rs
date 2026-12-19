@@ -130,6 +130,7 @@ pub(crate) enum Task {
     ProcessSource {
         source: Source,
         epid: EpisodeId,
+        entry: EntryDetailed,
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
         send: Sender<Result<SourceResult>>,
@@ -681,6 +682,7 @@ impl JSExecutor<Task> for ExtensionExecutor {
             Task::ProcessSource {
                 source,
                 epid,
+                entry,
                 settings,
                 token,
                 send,
@@ -708,6 +710,13 @@ impl JSExecutor<Task> for ExtensionExecutor {
                         )
                         .map_anyhow_ctx(context)
                         .context("Failed to convert Settings to js")?,
+                        JsValue::from_json(
+                            &serde_json::to_value(entry)
+                                .context("Failed to convert Entry to serde Value")?,
+                            context,
+                        )
+                        .map_anyhow_ctx(context)
+                        .context("Failed to convert Entry to js")?,
                     ];
                     Self::exec(context, "mapSource", vals, token)
                         .await

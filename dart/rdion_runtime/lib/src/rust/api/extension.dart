@@ -12,6 +12,7 @@ import '../third_party/dion_runtime/data/auth.dart';
 import '../third_party/dion_runtime/data/custom_ui.dart';
 import '../third_party/dion_runtime/data/extension.dart';
 import '../third_party/dion_runtime/data/extension_repo.dart';
+import '../third_party/dion_runtime/data/library.dart';
 import '../third_party/dion_runtime/data/permission.dart';
 import '../third_party/dion_runtime/data/settings.dart';
 import '../third_party/dion_runtime/data/source.dart';
@@ -99,6 +100,7 @@ abstract class ProxyExtension implements RustOpaqueInterface {
   Future<SourceResult> mapSource(
       {required Source source,
       required EpisodeId epid,
+      required EntryDetailed entry,
       required Map<String, Setting> settings,
       CancelToken? token});
 

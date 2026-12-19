@@ -428,7 +428,10 @@ impl MihonAdapter {
             });
 
             let mut extension_types = HashSet::new();
-            extension_types.insert(ExtensionType::EntryProvider { has_search: true });
+            extension_types.insert(ExtensionType::EntryProvider {
+                has_search: true,
+                has_sources: true,
+            });
 
             // Resolve the icon URL. Prefer a `file://` URL pointing at the
             // icon extracted from the APK during install (the host image

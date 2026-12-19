@@ -5,6 +5,7 @@ pub mod custom_ui;
 pub mod extension;
 pub mod extension_manager;
 pub mod extension_repo;
+pub mod library;
 pub mod permission;
 mod serde;
 pub mod settings;

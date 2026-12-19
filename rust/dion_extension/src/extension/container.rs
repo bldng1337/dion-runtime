@@ -171,6 +171,42 @@ impl InnerExtension {
         .await
     }
 
+    pub(crate) async fn ensure_library_permission(&self, permission: Permission) -> Result<()> {
+        let ext_name = self.store.read().await.data.name.clone();
+        let (key, message) = match &permission {
+            Permission::Library { write: false } => (
+                "library",
+                format!(
+                    "Extension \"{ext_name}\" wants to read the library entries it is attached to, with their rating, note and status"
+                ),
+            ),
+            Permission::Library { write: true } => (
+                "library:write",
+                format!(
+                    "Extension \"{ext_name}\" wants to change the rating and status of the library entries it is attached to"
+                ),
+            ),
+            Permission::LibraryImport => (
+                "library:import",
+                format!("Extension \"{ext_name}\" wants to add its own entries to your library"),
+            ),
+            _ => bail!("{permission:?} is not a library permission"),
+        };
+        let granted = self
+            .prompt_permission(
+                key.to_string(),
+                permission.clone(),
+                message,
+                PermissionStore::has_permission,
+                PermissionStore::grant,
+            )
+            .await?;
+        if !granted {
+            bail!("{permission:?} permission was denied");
+        }
+        Ok(())
+    }
+
     /// Asks the host for `permission` unless `is_granted` already holds, at
     /// most once per `key` at a time and not again after a denial.
     pub(crate) async fn prompt_permission(
@@ -717,6 +753,7 @@ impl Extension for DionExtension {
         &self,
         source: Source,
         epid: EpisodeId,
+        entry: EntryDetailed,
         settings: HashMap<String, Setting>,
         token: Option<CancellationToken>,
     ) -> Result<SourceResult> {
@@ -727,6 +764,7 @@ impl Extension for DionExtension {
                     source,
                     settings,
                     epid,
+                    entry,
                     token,
                     send,
                 };

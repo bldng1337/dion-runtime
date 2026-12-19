@@ -109,6 +109,11 @@ sealed class ExtensionType with _$ExtensionType {
 
   const factory ExtensionType.entryProvider({
     required bool hasSearch,
+
+    /// False for providers that only describe entries (trackers): their
+    /// episodes have no sources, and they are no target for migrating an
+    /// entry to.
+    required bool hasSources,
   }) = ExtensionType_EntryProvider;
   const factory ExtensionType.sourceProcessor({
     required Set<SourceType> sourcetypes,
