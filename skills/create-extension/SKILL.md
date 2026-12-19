@@ -335,7 +335,13 @@ Prefer declaring settings/auth on the `DionExtension` subclass rather than calli
   }
   ```
 - `AuthAccount` — `new AuthAccount(domain, authType, async validateFn)`; list in
-  `this.accounts`. `validateFn` returns `{ userName?, profilePic? }` and validates if the account is valid.
+  `this.accounts`. `validateFn` returns `{ userName?, profilePic? }` when the account is valid and
+  `null`/`undefined` when it is not; `{}` counts as valid, so never return it for a missing or rejected login.
+  OAuth: `{ type: "OAuth", authorization_url, token_url, client_id, client_secret, scope }`. The app
+  redirects to `dion://<domain>/oauth`, which is the redirect URI to register with the provider.
+  With `token_url` it runs the code grant with PKCE (`client_secret: null` for public clients);
+  with `token_url: null` the implicit grant. `getAuthSecret` renews an expired access token with
+  its refresh token on its own; extensions never refresh tokens themselves.
 - `SettingStore` — read/write the per-call `settings` record handed to `detail`/`source` (and,
   via `convertSettingStore`, to `browse`/`search`).
 The Settings passed to `detail` and `source` are the same for each entry, they are for per entry settings. Always echo back the `settings` in your return values.

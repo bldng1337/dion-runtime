@@ -685,7 +685,7 @@ extension AuthDataPatterns on AuthData {
     TResult Function()? apiKey,
     TResult Function()? userPass,
     TResult Function(String authorizationUrl, String? tokenUrl, String clientId,
-            String clientSecret, String? scope)?
+            String? clientSecret, String? scope)?
         oAuth,
     required TResult orElse(),
   }) {
@@ -724,7 +724,7 @@ extension AuthDataPatterns on AuthData {
     required TResult Function() apiKey,
     required TResult Function() userPass,
     required TResult Function(String authorizationUrl, String? tokenUrl,
-            String clientId, String clientSecret, String? scope)
+            String clientId, String? clientSecret, String? scope)
         oAuth,
   }) {
     final _that = this;
@@ -759,7 +759,7 @@ extension AuthDataPatterns on AuthData {
     TResult? Function()? apiKey,
     TResult? Function()? userPass,
     TResult? Function(String authorizationUrl, String? tokenUrl,
-            String clientId, String clientSecret, String? scope)?
+            String clientId, String? clientSecret, String? scope)?
         oAuth,
   }) {
     final _that = this;
@@ -900,14 +900,15 @@ class AuthData_OAuth extends AuthData {
       {required this.authorizationUrl,
       this.tokenUrl,
       required this.clientId,
-      required this.clientSecret,
+      this.clientSecret,
       this.scope})
       : super._();
 
   final String authorizationUrl;
   final String? tokenUrl;
   final String clientId;
-  final String clientSecret;
+
+  final String? clientSecret;
   final String? scope;
 
   /// Create a copy of AuthData
@@ -954,7 +955,7 @@ abstract mixin class $AuthData_OAuthCopyWith<$Res>
       {String authorizationUrl,
       String? tokenUrl,
       String clientId,
-      String clientSecret,
+      String? clientSecret,
       String? scope});
 }
 
@@ -973,7 +974,7 @@ class _$AuthData_OAuthCopyWithImpl<$Res>
     Object? authorizationUrl = null,
     Object? tokenUrl = freezed,
     Object? clientId = null,
-    Object? clientSecret = null,
+    Object? clientSecret = freezed,
     Object? scope = freezed,
   }) {
     return _then(AuthData_OAuth(
@@ -989,10 +990,10 @@ class _$AuthData_OAuthCopyWithImpl<$Res>
           ? _self.clientId
           : clientId // ignore: cast_nullable_to_non_nullable
               as String,
-      clientSecret: null == clientSecret
+      clientSecret: freezed == clientSecret
           ? _self.clientSecret
           : clientSecret // ignore: cast_nullable_to_non_nullable
-              as String,
+              as String?,
       scope: freezed == scope
           ? _self.scope
           : scope // ignore: cast_nullable_to_non_nullable

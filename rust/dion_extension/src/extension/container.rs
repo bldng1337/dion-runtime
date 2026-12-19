@@ -54,6 +54,7 @@ pub struct InnerExtension {
     pub(crate) context: ArcSwapOption<ThreadedJSContext<Task>>,
     pub(crate) proxy: Arc<RwLock<Proxy>>,
     pub(crate) permission_prompts: tokio::sync::Mutex<PermissionPromptCache>,
+    pub(crate) oauth_refresh: tokio::sync::Mutex<()>,
 }
 
 /// Keyed by what a prompt asks for, so concurrent requests share one prompt
@@ -335,6 +336,7 @@ impl DionExtension {
             store: RwLock::new(ext),
             context: ArcSwapOption::from(None),
             permission_prompts: Default::default(),
+            oauth_refresh: Default::default(),
         });
         let proxy = manager.proxy.clone();
         let proxy_ref = ProxyExtensionRef::new(&proxy, &data).await;
@@ -501,7 +503,6 @@ impl Extension for DionExtension {
             data: self.data.clone(),
             old: Some(old),
         };
-        let auth_creds = account.creds.clone();
         let res: Result<Option<Account>> = match &*self.data.context.load() {
             Some(context) => {
                 let (send, response) = oneshot::channel();
@@ -515,12 +516,7 @@ impl Extension for DionExtension {
                     .context("Failed to send message to Extension Thread")
                 {
                     Ok(()) => match response.await {
-                        Ok(inner) => inner.map(|opt| {
-                            opt.map(|acc| Account {
-                                creds: acc.creds.or(auth_creds),
-                                ..acc
-                            })
-                        }),
+                        Ok(inner) => inner,
                         Err(e) => Err(anyhow!("Extension validate task was dropped: {e}")),
                     },
                     Err(e) => Err(e),
@@ -534,15 +530,20 @@ impl Extension for DionExtension {
             .auth
             .get_mut(&old.domain)
             .ok_or(anyhow!("Couldnt find the account"))?;
-        match &res {
+        match res {
             Ok(Some(acc)) => {
+                let acc = Account {
+                    creds: acc.creds.or_else(|| store_account.creds.clone()),
+                    ..acc
+                };
                 *store_account = acc.clone();
+                Ok(Some(acc))
             }
-            _ => {
+            res => {
                 *store_account = old;
+                res
             }
         }
-        res
     }
 
     async fn browse(

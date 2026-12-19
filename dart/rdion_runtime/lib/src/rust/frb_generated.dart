@@ -3471,7 +3471,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           authorizationUrl: dco_decode_String(raw[1]),
           tokenUrl: dco_decode_opt_String(raw[2]),
           clientId: dco_decode_String(raw[3]),
-          clientSecret: dco_decode_String(raw[4]),
+          clientSecret: dco_decode_opt_String(raw[4]),
           scope: dco_decode_opt_String(raw[5]),
         );
       default:
@@ -5715,7 +5715,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_authorizationUrl = sse_decode_String(deserializer);
         var var_tokenUrl = sse_decode_opt_String(deserializer);
         var var_clientId = sse_decode_String(deserializer);
-        var var_clientSecret = sse_decode_String(deserializer);
+        var var_clientSecret = sse_decode_opt_String(deserializer);
         var var_scope = sse_decode_opt_String(deserializer);
         return AuthData_OAuth(
             authorizationUrl: var_authorizationUrl,
@@ -8784,7 +8784,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(authorizationUrl, serializer);
         sse_encode_opt_String(tokenUrl, serializer);
         sse_encode_String(clientId, serializer);
-        sse_encode_String(clientSecret, serializer);
+        sse_encode_opt_String(clientSecret, serializer);
         sse_encode_opt_String(scope, serializer);
     }
   }

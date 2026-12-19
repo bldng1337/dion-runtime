@@ -89,7 +89,8 @@ pub enum AuthData {
         authorization_url: String,
         token_url: Option<String>,
         client_id: String,
-        client_secret: String,
+        #[serde(default)]
+        client_secret: Option<String>,
         scope: Option<String>,
     },
 }
@@ -111,14 +112,14 @@ impl std::fmt::Debug for AuthData {
                 authorization_url,
                 token_url,
                 client_id,
+                client_secret,
                 scope,
-                ..
             } => f
                 .debug_struct("OAuth")
                 .field("authorization_url", authorization_url)
                 .field("token_url", token_url)
                 .field("client_id", client_id)
-                .field("client_secret", &REDACTED)
+                .field("client_secret", &client_secret.as_ref().map(|_| REDACTED))
                 .field("scope", scope)
                 .finish(),
         }
@@ -140,7 +141,7 @@ mod tests {
             authorization_url: "https://a.example".to_string(),
             token_url: None,
             client_id: "id".to_string(),
-            client_secret: "hunter2-client".to_string(),
+            client_secret: Some("hunter2-client".to_string()),
             scope: None,
         };
         let pass = AuthCreds::UserPass {

@@ -211,30 +211,17 @@ mod auth {
                                     .with_message("Runtime container has been dropped"),
                             ));
                         };
-                        let ext_store = runtime_data.store.read().await;
-
-                        let account = ext_store
-                            .auth
-                            .get_accounts()
-                            .iter()
-                            .find(|acc| acc.domain == domain);
-
-                        if account.is_none() {
-                            return Err(JsError::from_native(JsNativeError::error().with_message(
-                                format!("Account for domain {} not found", domain),
-                            )));
-                        }
-
-                        let account = account.unwrap();
-                        if account.creds.is_none() {
-                            return Err(JsError::from_native(JsNativeError::error().with_message(
-                                format!("Account for domain {} is not logged in", domain),
-                            )));
-                        }
-
-                        let creds = account.creds.as_ref().unwrap();
+                        let creds = crate::oauth::current_creds(&runtime_data, &domain)
+                            .await
+                            .map_err(|e| JsError::from_rust(&*e))?
+                            .ok_or_else(|| {
+                                JsError::from_native(JsNativeError::error().with_message(format!(
+                                    "Account for domain {} is not logged in",
+                                    domain
+                                )))
+                            })?;
                         JsValue::from_json(
-                            &serde_json::to_value(creds).map_err(|e| {
+                            &serde_json::to_value(&creds).map_err(|e| {
                                 JsError::from_native(
                                     JsNativeError::error()
                                         .with_message(format!("Failed to serialize creds: {}", e)),

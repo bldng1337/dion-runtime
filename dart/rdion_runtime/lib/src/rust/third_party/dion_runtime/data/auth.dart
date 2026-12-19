@@ -86,7 +86,8 @@ sealed class AuthData with _$AuthData {
     required String authorizationUrl,
     String? tokenUrl,
     required String clientId,
-    required String clientSecret,
+
+    String? clientSecret,
     String? scope,
   }) = AuthData_OAuth;
 }

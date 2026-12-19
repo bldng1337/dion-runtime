@@ -2570,7 +2570,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       var pre_authorization_url = cst_encode_String(apiObj.authorizationUrl);
       var pre_token_url = cst_encode_opt_String(apiObj.tokenUrl);
       var pre_client_id = cst_encode_String(apiObj.clientId);
-      var pre_client_secret = cst_encode_String(apiObj.clientSecret);
+      var pre_client_secret = cst_encode_opt_String(apiObj.clientSecret);
       var pre_scope = cst_encode_opt_String(apiObj.scope);
       wireObj.tag = 3;
       wireObj.kind.OAuth.authorization_url = pre_authorization_url;

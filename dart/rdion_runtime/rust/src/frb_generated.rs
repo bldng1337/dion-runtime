@@ -3314,7 +3314,7 @@ const _: fn() = || {
             let _: String = authorization_url;
             let _: Option<String> = token_url;
             let _: String = client_id;
-            let _: String = client_secret;
+            let _: Option<String> = client_secret;
             let _: Option<String> = scope;
         }
     }
@@ -5176,7 +5176,7 @@ impl SseDecode for dion_runtime::data::auth::AuthData {
                 let mut var_authorizationUrl = <String>::sse_decode(deserializer);
                 let mut var_tokenUrl = <Option<String>>::sse_decode(deserializer);
                 let mut var_clientId = <String>::sse_decode(deserializer);
-                let mut var_clientSecret = <String>::sse_decode(deserializer);
+                let mut var_clientSecret = <Option<String>>::sse_decode(deserializer);
                 let mut var_scope = <Option<String>>::sse_decode(deserializer);
                 return dion_runtime::data::auth::AuthData::OAuth {
                     authorization_url: var_authorizationUrl,
@@ -10621,7 +10621,7 @@ impl SseEncode for dion_runtime::data::auth::AuthData {
                 <String>::sse_encode(authorization_url, serializer);
                 <Option<String>>::sse_encode(token_url, serializer);
                 <String>::sse_encode(client_id, serializer);
-                <String>::sse_encode(client_secret, serializer);
+                <Option<String>>::sse_encode(client_secret, serializer);
                 <Option<String>>::sse_encode(scope, serializer);
             }
             _ => {

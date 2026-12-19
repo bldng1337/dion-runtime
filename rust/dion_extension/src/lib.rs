@@ -9,6 +9,7 @@ mod js;
 mod json;
 mod metadata;
 mod network;
+mod oauth;
 mod proxy;
 mod range_file;
 mod specta;
@@ -1242,6 +1243,155 @@ export default class {
             )
             .await?;
         extension.reload().await?;
+        Ok(())
+    }
+
+    async fn auth_secrets_after_expiry(
+        name: &str,
+        server: &MockServer,
+        expected: serde_json::Value,
+    ) -> Result<(Box<dyn Extension>, std::path::PathBuf)> {
+        use dion_runtime::data::auth::{Account, AuthCreds, AuthData};
+
+        let dir = std::env::temp_dir().join(format!("dion-oauth-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let code = r#"
+import { getAuthSecret } from "auth";
+
+export default class {
+    async load() {}
+    async onEvent(data) {
+        const results = await Promise.allSettled([
+            getAuthSecret("oauth.example"),
+            getAuthSecret("oauth.example"),
+        ]);
+        const tokens = JSON.stringify(
+            results.map((r) => (r.status === "fulfilled" ? r.value.access_token : "error")),
+        );
+        if (tokens !== data.payload) {
+            throw new Error(`getAuthSecret gave ${tokens}`);
+        }
+        return undefined;
+    }
+}
+"#;
+        let manifest = serde_json::json!({
+            "id": name, "name": name, "url": "https://oauth.example",
+            "icon": "https://oauth.example/icon.png", "nsfw": false, "media_type": [],
+            "extension_type": [], "version": "1.0.0", "license": "MIT", "api_version": "*",
+        });
+        let adapter = DionExtensionAdapter::new(Box::new(TestAdapterClient {
+            path: dir.to_string_lossy().into_owned(),
+        }))
+        .await?;
+        let mut extension = adapter
+            .install_source(format!("//{manifest}\n{code}"))
+            .await?;
+        extension
+            .get_data()
+            .write()
+            .await
+            .auth
+            .merge_auth(&Account {
+                domain: "oauth.example".to_string(),
+                user_name: None,
+                cover: None,
+                auth: AuthData::OAuth {
+                    authorization_url: server.url("/authorize"),
+                    token_url: Some(server.url("/token")),
+                    client_id: "client".to_string(),
+                    client_secret: None,
+                    scope: None,
+                },
+                creds: Some(AuthCreds::OAuth {
+                    access_token: "expired".to_string(),
+                    refresh_token: Some("refresh-1".to_string()),
+                    expires_at: Some(1),
+                }),
+            });
+        extension.set_enabled(true).await?;
+        extension
+            .event(
+                EventData::Invoke {
+                    handler: "secret".to_string(),
+                    payload: expected.to_string(),
+                },
+                None,
+            )
+            .await?;
+        Ok((extension, dir))
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn expired_oauth_token_is_refreshed_once() -> Result<()> {
+        use dion_runtime::data::auth::AuthCreds;
+        use httpmock::Method::POST;
+
+        let server = MockServer::start_async().await;
+        let refresh = server
+            .mock_async(|when, then| {
+                when.method(POST)
+                    .path("/token")
+                    .body_contains("grant_type=refresh_token")
+                    .body_contains("refresh_token=refresh-1")
+                    .body_contains("client_id=client");
+                then.status(200).json_body(serde_json::json!({
+                    "access_token": "fresh",
+                    "refresh_token": "refresh-2",
+                    "expires_in": 3600,
+                }));
+            })
+            .await;
+        let (extension, dir) = auth_secrets_after_expiry(
+            "oauth-refresh",
+            &server,
+            serde_json::json!(["fresh", "fresh"]),
+        )
+        .await?;
+
+        refresh.assert_hits_async(1).await;
+        let store = extension.get_data().read().await;
+        let creds = store.auth.get_accounts()[0].creds.clone();
+        assert!(matches!(
+            creds,
+            Some(AuthCreds::OAuth { access_token, refresh_token: Some(r), expires_at: Some(_) })
+                if access_token == "fresh" && r == "refresh-2"
+        ));
+        drop(store);
+        let _ = std::fs::remove_dir_all(dir);
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn refused_oauth_refresh_signs_out() -> Result<()> {
+        use httpmock::Method::POST;
+
+        let server = MockServer::start_async().await;
+        let refresh = server
+            .mock_async(|when, then| {
+                when.method(POST).path("/token");
+                then.status(400)
+                    .json_body(serde_json::json!({ "error": "invalid_grant" }));
+            })
+            .await;
+        let (extension, dir) = auth_secrets_after_expiry(
+            "oauth-refused",
+            &server,
+            serde_json::json!(["error", "error"]),
+        )
+        .await?;
+
+        refresh.assert_hits_async(1).await;
+        assert!(
+            !extension
+                .get_data()
+                .read()
+                .await
+                .auth
+                .is_logged_in("oauth.example")
+        );
+        let _ = std::fs::remove_dir_all(dir);
         Ok(())
     }
 }
